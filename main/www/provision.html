@@ -13,6 +13,8 @@
     border-radius: .4rem; border: 1px solid #444; background: #222; color: #eee; }
   button { margin-top: 1.2rem; background: #2a6; border: 0; font-weight: 600; }
   button.secondary { background: #333; margin-top: .4rem; }
+  .row { display: flex; gap: .4rem; }
+  .row button { margin-top: .4rem; }
   .hint { font-size: .8rem; color: #888; }
   #msg { margin-top: 1rem; white-space: pre-wrap; }
   .err { color: #f66; } .ok { color: #6f6; }
@@ -22,20 +24,30 @@
 <body>
 <main>
   <h1>ShieldLED S3 setup</h1>
-  <p class="hint">Device <code id="devid">…</code></p>
+  <p class="hint">Device <code id="devid">…</code><br>Firmware <code id="fw">…</code></p>
   <form id="f" autocomplete="off">
-    <label for="ssid">Wi-Fi network</label>
-    <input id="ssid" maxlength="32" required list="nets">
-    <datalist id="nets"></datalist>
-    <button type="button" class="secondary" id="scan">Scan for networks</button>
+    <label for="nets">Wi-Fi network</label>
+    <select id="nets"><option value="">Scanning…</option></select>
+    <button type="button" class="secondary" id="scan">Scan again</button>
+    <label for="ssid">Network name</label>
+    <input id="ssid" maxlength="32" required>
+    <div class="hint">Filled in by the list above; type it for a hidden network.</div>
 
     <label for="wpass">Wi-Fi password</label>
     <input id="wpass" type="password" maxlength="64">
     <div class="hint">Empty for an open network.</div>
 
     <label for="psk">ShieldNet PSK</label>
-    <input id="psk" type="password" maxlength="64" pattern="[0-9a-fA-F]{64}" required>
-    <div class="hint">64 hexadecimal digits, the same your controller uses. The device keeps only the key derived from it.</div>
+    <input id="psk" type="password" maxlength="64" pattern="[0-9a-fA-F]{64}" required spellcheck="false">
+    <div class="row">
+      <button type="button" class="secondary" id="pskgen">Generate</button>
+      <button type="button" class="secondary" id="pskcopy">Copy</button>
+      <button type="button" class="secondary" id="pskshow">Show</button>
+    </div>
+    <div class="hint">64 hexadecimal digits, the same your controller uses. Paste your
+      installation's key, or generate a new one and copy it to the controller.
+      <b>Keep a copy before saving:</b> the device keeps only a key derived from
+      it and cannot show it again.</div>
 
     <label for="label">Label</label>
     <input id="label" maxlength="63">
@@ -55,23 +67,69 @@ function msg(text, ok) { $('msg').textContent = text; $('msg').className = ok ? 
 
 fetch('/api/info').then(r => r.json()).then(i => {
   $('devid').textContent = i.device_id + ' (' + i.hostname + ')';
+  $('fw').textContent = i.firmware;
   $('label').value = i.label;
 }).catch(() => {});
 
-$('scan').onclick = async () => {
-  $('scan').textContent = 'Scanning…';
+function option(value, text) {
+  const o = document.createElement('option');
+  o.value = value; o.textContent = text;
+  return o;
+}
+
+async function scan() {
+  const sel = $('nets');
+  $('scan').disabled = true;
+  sel.replaceChildren(option('', 'Scanning…'));
   try {
     const r = await (await fetch('/api/scan')).json();
-    const dl = $('nets'); dl.innerHTML = '';
     const seen = new Set();
+    sel.replaceChildren(option('', ''));
     r.networks.sort((a, b) => b.rssi - a.rssi).forEach(n => {
       if (seen.has(n.ssid)) return; seen.add(n.ssid);
-      const o = document.createElement('option');
-      o.value = n.ssid; o.label = n.rssi + ' dBm' + (n.secure ? '' : ' (open)');
-      dl.appendChild(o);
+      sel.appendChild(option(n.ssid, n.ssid + '  (' + n.rssi + ' dBm' + (n.secure ? '' : ', open') + ')'));
     });
-    $('scan').textContent = seen.size + ' networks found';
-  } catch (e) { $('scan').textContent = 'Scan failed, try again'; }
+    sel.options[0].textContent = seen.size ? 'Choose a network (' + seen.size + ' found)' : 'No networks found';
+  } catch (e) {
+    sel.replaceChildren(option('', 'Scan failed, try again'));
+  }
+  $('scan').disabled = false;
+}
+$('scan').onclick = scan;
+$('nets').onchange = () => { if ($('nets').value) { $('ssid').value = $('nets').value; $('wpass').focus(); } };
+scan();
+
+$('pskgen').onclick = () => {
+  if ($('psk').value && !confirm('Replace the key in the field with a new one?')) return;
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  $('psk').value = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  $('psk').type = 'text'; $('pskshow').textContent = 'Hide';
+  msg('New key generated. Copy it to your controller before saving.', true);
+};
+$('pskshow').onclick = () => {
+  const hidden = $('psk').type === 'password';
+  $('psk').type = hidden ? 'text' : 'password';
+  $('pskshow').textContent = hidden ? 'Hide' : 'Show';
+};
+$('pskcopy').onclick = async () => {
+  const v = $('psk').value.trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(v)) { msg('Enter or generate a 64-digit key first.'); return; }
+  try {
+    /* Only in a secure context; http://192.168.4.1 usually is not. */
+    await navigator.clipboard.writeText(v);
+    msg('Key copied.', true);
+    return;
+  } catch (e) { /* fall through */ }
+  const t = document.createElement('textarea');
+  t.value = v; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, v.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { }
+  t.remove();
+  if (ok) { msg('Key copied.', true); return; }
+  $('psk').type = 'text'; $('pskshow').textContent = 'Hide';
+  $('psk').focus(); $('psk').select();
+  msg('This browser blocks copying here: the key is selected, copy it by hand.');
 };
 
 $('f').onsubmit = async ev => {

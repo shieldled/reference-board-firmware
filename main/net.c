@@ -153,7 +153,9 @@ esp_err_t net_start_ap(const char *pass)
     ap.ap.ssid_len = (uint8_t)strlen(s_ap_ssid);
     if (pass != NULL && pass[0] != '\0') {
         strlcpy((char *)ap.ap.password, pass, sizeof(ap.ap.password));
-        ap.ap.authmode = WIFI_AUTH_WPA2_PSK;
+        /* WPA3 (SAE) for clients that have it, WPA2 for the rest. */
+        ap.ap.authmode = WIFI_AUTH_WPA2_WPA3_PSK;
+        ap.ap.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
     } else {
         ap.ap.authmode = WIFI_AUTH_OPEN;
     }
@@ -173,13 +175,20 @@ int net_scan(wifi_ap_record_t *out, int max)
     }
     xSemaphoreTake(s_scan_lock, portMAX_DELAY);
     int n = 0;
-    if (esp_wifi_scan_start(NULL, true) == ESP_OK) {
+    esp_err_t err = esp_wifi_scan_start(NULL, true);
+    if (err == ESP_OK) {
         uint16_t count = (uint16_t)max;
-        if (esp_wifi_scan_get_ap_records(&count, out) == ESP_OK) {
+        err = esp_wifi_scan_get_ap_records(&count, out);
+        if (err == ESP_OK) {
             n = count;
         }
     }
     xSemaphoreGive(s_scan_lock);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "scan failed: %s", esp_err_to_name(err));
+    } else {
+        ESP_LOGI(TAG, "scan: %d networks", n);
+    }
     return n;
 }
 

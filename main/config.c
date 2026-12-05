@@ -315,8 +315,10 @@ const char *config_ap_password(void)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (s_ap_pass[0] == '\0') {
-        /* No 0/O/1/l/I: it is read off a small display. */
-        static const char alphabet[] = "abcdefghjkmnpqrstuvwxyz23456789";
+        /* Digits only, to be typed on a phone. 10^8 is weak against offline
+         * guessing from a captured WPA2 handshake; WPA3 clients are not
+         * exposed to that (net.c runs the AP in WPA2/WPA3 mixed mode). */
+        static const char alphabet[] = "0123456789";
         /* Wi-Fi is not up yet: without the RF the hardware RNG needs this
          * entropy source to be truly random (esp_random.h). */
         bootloader_random_enable();

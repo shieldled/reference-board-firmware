@@ -6,7 +6,7 @@
  * Unprovisioned: a WPA2 access point and captive portal take the Wi-Fi
  * credentials, the ShieldNet PSK (stored as k_dev only), a label and the admin
  * password, then the board restarts.
- * Provisioned: Wi-Fi station, the ShieldNet device on UDP (mDNS _sled_l1._udp)
+ * Provisioned: Wi-Fi station, the ShieldNet device on UDP (mDNS _sled_s3._udp)
  * and the HTTP API on port 80.
  */
 #include "esp_heap_caps.h"

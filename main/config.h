@@ -17,7 +17,7 @@
 #define CFG_SSID_MAX      32
 #define CFG_WIFI_PASS_MAX 64
 #define CFG_LABEL_MAX     63
-#define CFG_AP_PASS_LEN   12
+#define CFG_AP_PASS_LEN   8  /* digits: the WPA2 minimum */
 
 typedef struct {
     char     label[CFG_LABEL_MAX + 1];

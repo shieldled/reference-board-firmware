@@ -227,7 +227,7 @@ esp_err_t portal_start(void)
      * most this long per receive or send. */
     cfg.recv_wait_timeout = 1;
     cfg.send_wait_timeout = 1;
-    cfg.stack_size = 8192; /* Argon2 and the key derivation run in handlers */
+    cfg.stack_size = 16384; /* Argon2id hashing and the key derivation: see http_api.c */
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");
     ESP_RETURN_ON_ERROR(http_register_routes(server, s_routes, sizeof(s_routes) / sizeof(s_routes[0])),

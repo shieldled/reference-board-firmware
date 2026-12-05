@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 /*
  * The ShieldNet device: admission and the session (libshieldnet), the command
- * core through our ops table, and the mDNS record (_sled_l1._udp).
+ * core through our ops table, and the mDNS record (_sled_s3._udp).
  */
 #pragma once
 
@@ -12,7 +12,7 @@
 #include "esp_err.h"
 #include "esp_netif.h"
 
-#define SN_SERVER_MDNS_SERVICE "_sled_l1"
+#define SN_SERVER_MDNS_SERVICE "_sled_s3"
 #define SN_SERVER_MDNS_PROTO   "_udp"
 
 typedef struct {

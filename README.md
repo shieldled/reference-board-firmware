@@ -104,10 +104,11 @@ make flash PORT=/dev/ttyACM0
 make monitor PORT=/dev/ttyACM0               # Ctrl+] quits
 ```
 
-After a Docker build, flash with esptool (`pip install esptool`):
+After a Docker build, flash with esptool 5.x (`pip install esptool`). Rootless
+Docker cannot open the serial port, so this runs on the host:
 
 ```sh
-cd build && esptool.py --chip esp32s3 -p /dev/ttyACM0 -b 921600 write_flash @flash_args
+cd build && esptool --chip esp32s3 -p /dev/ttyACM0 -b 921600 write-flash @flash_args
 ```
 
 If the port does not appear or flashing does not start, hold BOOT, press
@@ -117,7 +118,7 @@ Flashing does not erase NVS, so the provisioning survives a reflash. To start
 from scratch:
 
 - hold the button for 5 s (factory reset), or
-- run `esptool.py --chip esp32s3 -p /dev/ttyACM0 erase_flash` before flashing.
+- run `esptool --chip esp32s3 -p /dev/ttyACM0 erase-flash` before flashing.
 
 ## Pins
 
@@ -140,16 +141,21 @@ All of them are defined in `main/board.h`.
 On first boot, or after a factory reset, the board opens the access point
 **`ShieldLED-XXXX`**.
 
-- The AP uses WPA2 with a random 12-character password generated for that unit.
-  The password is printed on the serial console at every boot in setup mode and
-  shown on the OLED.
+- The AP uses WPA2/WPA3 mixed mode with a random 8-digit password generated for
+  that unit. The password is printed on the serial console at every boot in
+  setup mode and shown on the OLED.
 - Join the AP and the setup page opens as a captive portal. If it does not, go
   to `http://192.168.4.1/`.
 
-The form asks for:
+The page shows the device ID and the firmware version. The form asks for:
 
-- the Wi-Fi network and its password (a scan button lists nearby networks);
-- the **ShieldNet PSK**, as 64 hex digits;
+- the Wi-Fi network and its password. Nearby networks are listed when the page
+  opens; for a hidden network, type its name.
+- the **ShieldNet PSK**, as 64 hex digits. **Generate** creates a random key in
+  the browser, and **Copy** copies it so you can give it to the controller.
+  Keep a copy before saving: the device stores only the derived `k_dev` and
+  cannot show the PSK again. On plain HTTP some browsers block the clipboard;
+  the page then selects the key so you can copy it by hand.
 - a label;
 - the **admin password** for the HTTP API (8–128 characters).
 
@@ -218,7 +224,7 @@ controller's `DEVICE_INFO` no longer describes the strips.
 ## ShieldNet
 
 - **Socket:** UDP on the station address, port `CONFIG_FW_SN_PORT` (default 7700).
-- **mDNS service:** `_sled_l1._udp`. The TXT record has `type=LedMatrix`,
+- **mDNS service:** `_sled_s3._udp`. The TXT record has `type=LedMatrix`,
   `label` and `caps`. The HTTP API is advertised as `_http._tcp`.
   - The instance name is a UUID whose last 12 hex digits are the MAC, for
     example `3f9a1c2e-7b40-8d15-a6e2-24ec4a1b2c3d`. A controller takes the
@@ -330,6 +336,10 @@ curl -X PUT http://shieldled-xxxxxxxxxxxx.local/api/demo -H "Authorization: Bear
   burns eFuses, which is why it is not on by default here.
 - The provisioning AP password is stored for each unit so that it can be
   printed on a label. A factory reset generates a new one.
+- That password is 8 digits, chosen to be easy to type. A WPA2 client's
+  handshake, once captured, can be brute-forced offline in minutes, which
+  exposes the PSK typed into the setup form. WPA3 clients are not exposed to
+  this. Provision where nobody can listen in, or from a WPA3-capable phone.
 - ICMP and IP reassembly are disabled in lwIP (transport 9.4, 5.7).
 
 ## Layout

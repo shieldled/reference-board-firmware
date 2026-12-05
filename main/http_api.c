@@ -705,7 +705,10 @@ esp_err_t http_api_start(void)
      * most this long per receive or send. */
     cfg.recv_wait_timeout = 1;
     cfg.send_wait_timeout = 1;
-    cfg.stack_size = 8192; /* Argon2 verification and the key derivation */
+    /* Argon2id verification needs about 5 KiB of blocks on the stack, on top
+     * of httpd and the handler: 8 KiB overflowed. Internal RAM, because
+     * handlers write NVS (flash writes stop the cache, and PSRAM with it). */
+    cfg.stack_size = 16384;
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");
     ESP_RETURN_ON_ERROR(http_register_routes(server, s_routes, sizeof(s_routes) / sizeof(s_routes[0])),

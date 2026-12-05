@@ -8,7 +8,7 @@ menu "ShieldLED S3 firmware"
         default 7700
         help
             Port the ShieldNet device listens on, advertised over mDNS as
-            _sled_l1._udp. Can be changed later through the HTTP API.
+            _sled_s3._udp. Can be changed later through the HTTP API.
 
     config FW_DEFAULT_LEDS
         int "LEDs per output on first boot"
