@@ -60,11 +60,11 @@ menu "ShieldLED S3 firmware"
 
     config FW_API_ALLOW_PSK_CHANGE
         bool "Allow re-keying the ShieldNet PSK through the HTTP API"
-        default n
+        default y
         help
-            The station-mode HTTP API is plain HTTP: a PSK sent through it can be
-            read by anyone who can see the network traffic. Turn this off to
-            allow re-keying only through a factory reset and the provisioning
-            access point.
+            Lets the control page set a new ShieldNet PSK. The station-mode HTTP
+            API is plain HTTP: a PSK sent through it can be read by anyone who
+            can see the network traffic. Turn this off to allow re-keying only
+            through a factory reset and the provisioning access point.
 
 endmenu

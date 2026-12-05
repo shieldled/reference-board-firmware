@@ -87,7 +87,7 @@ Firmware options are under `idf.py menuconfig` → **ShieldLED S3 firmware**:
 - where the LED DMA buffer lives (see [LED output](#led-output));
 - an open provisioning AP (development only);
 - the OLED, the SD card and its upload limit;
-- whether the PSK can be changed over HTTP (off by default).
+- whether the PSK can be changed over HTTP (on by default).
 
 To run menuconfig in Docker:
 
@@ -295,12 +295,12 @@ to 5 minutes. The same throttle applies to the current-password check in
 | `GET /api/effects` | – | `{"effects":[{"id","name"}],"speed_min","speed_max"}` |
 | `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
 | `POST /api/logout` | ✓ | Ends this token |
-| `GET /api/config` | ✓ | `{"label","led_type","leds","max_leds","brightness","port"}` |
+| `GET /api/config` | ✓ | `{"label","led_type","leds","max_leds","brightness","port","psk_change"}` |
 | `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required` (the port takes effect after a restart). A new `led_type` without `leds` clamps the count to that type's maximum |
 | `GET /api/demo` | ✓ | `{"on","effect","name","speed"}` |
 | `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}` |
 | `PUT /api/wifi` | ✓ | `{"ssid","password"}`, then restart |
-| `PUT /api/psk` | ✓ | `{"psk":"<64 hex>"}`: new `k_dev`, then restart. Off by default (`CONFIG_FW_API_ALLOW_PSK_CHANGE`) |
+| `PUT /api/psk` | ✓ | `{"psk":"<64 hex>"}`: new `k_dev`, then restart. The control page's ShieldNet key card uses it. `CONFIG_FW_API_ALLOW_PSK_CHANGE` turns it off (`GET /api/config` reports `psk_change`) |
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
 | `POST /api/factory-reset` | ✓ | Erase NVS and restart in setup mode |
@@ -323,9 +323,11 @@ curl -X PUT http://shieldled-xxxxxxxxxxxx.local/api/demo -H "Authorization: Bear
 ## Security notes
 
 - The station-mode API is **plain HTTP**. On a network you do not trust, the
-  login password can be read in transit. So can a PSK sent to `/api/psk`,
-  which is why that endpoint is off by default. Re-key through a factory reset
-  and the provisioning AP instead.
+  login password can be read in transit. So can a PSK set from the control
+  page (`/api/psk`): anyone who captures it can control every device that
+  uses it. Set a key only on a network you trust, or build with
+  `CONFIG_FW_API_ALLOW_PSK_CHANGE` off and re-key through a factory reset and
+  the provisioning AP.
 - The firmware wipes the PSK and passwords from its own buffers. Copies in
   esp_http_server's receive buffers and lwIP's packet buffers are freed
   without being wiped.

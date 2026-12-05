@@ -195,6 +195,7 @@ static cJSON *config_json(const fw_settings_t *s)
     cJSON_AddStringToObject(o, "led_type", s->rgbw ? "rgbw" : "rgb");
     cJSON_AddNumberToObject(o, "leds", s->leds);
     cJSON_AddNumberToObject(o, "max_leds", config_max_leds(s->rgbw));
+    cJSON_AddBoolToObject(o, "psk_change", CONFIG_FW_API_ALLOW_PSK_CHANGE);
     cJSON_AddNumberToObject(o, "brightness", s->brightness);
     cJSON_AddNumberToObject(o, "port", s->sn_port);
     return o;

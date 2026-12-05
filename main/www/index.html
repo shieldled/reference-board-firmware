@@ -174,6 +174,21 @@
         </div>
       </div>
 
+      <div class="card" id="pskcard">
+        <h2>ShieldNet key</h2>
+        <label for="psk">New PSK</label>
+        <input type="password" id="psk" maxlength="64" spellcheck="false" autocomplete="off" class="mono">
+        <div class="row">
+          <button id="pskgen" class="secondary">Generate</button>
+          <button id="pskcopy" class="secondary">Copy</button>
+          <button id="pskshow" class="secondary">Show</button>
+        </div>
+        <button id="pskset" class="secondary">Set key and restart</button>
+        <div class="hint" id="pskhint">64 hexadecimal digits. The device keeps only a key derived from it and cannot
+          show it again: copy it to the controller before setting it. The current session ends and the device restarts.
+          This page is plain HTTP, so set a key only on a network you trust.</div>
+      </div>
+
       <div class="card">
         <h2>Wi-Fi</h2>
         <label for="ssid">Network</label>
@@ -286,6 +301,9 @@ async function loadAdmin() {
     $('bright').value = c.brightness; $('brightv').textContent = c.brightness;
     $('leds').value = c.leds; $('label').value = c.label; $('port').value = c.port;
     $('ltype').value = c.led_type; setMax();
+    ['psk', 'pskgen', 'pskcopy', 'pskshow', 'pskset'].forEach(id => $(id).disabled = !c.psk_change);
+    if (!c.psk_change) $('pskhint').textContent = 'Changing the key over HTTP is disabled in this firmware ' +
+      '(CONFIG_FW_API_ALLOW_PSK_CHANGE). Factory reset and use the setup portal instead.';
     $('speed').value = d.speed; $('speedv').textContent = d.speed;
     $('effects').replaceChildren();
     e.effects.forEach(x => {
@@ -375,6 +393,36 @@ $('upload').onclick = async () => {
   const f = $('upfile').files[0];
   if (!f) { msg('Choose a file first.'); return; }
   try { await api('PUT', '/api/sd/' + encodeURIComponent(f.name), undefined, f); msg('Uploaded.', true); $('upfile').value = ''; loadFiles(); }
+  catch (e) { msg(e.message); }
+};
+function pskVisible(on) { $('psk').type = on ? 'text' : 'password'; $('pskshow').textContent = on ? 'Hide' : 'Show'; }
+$('pskshow').onclick = () => pskVisible($('psk').type === 'password');
+$('pskgen').onclick = () => {
+  if ($('psk').value && !confirm('Replace the key in the field with a new one?')) return;
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  $('psk').value = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  pskVisible(true);
+  msg('New key generated. Copy it to your controller before setting it.', true);
+};
+$('pskcopy').onclick = async () => {
+  const v = $('psk').value.trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(v)) { msg('Enter or generate a 64-digit key first.'); return; }
+  try { await navigator.clipboard.writeText(v); msg('Key copied.', true); return; } catch (e) { /* not a secure context */ }
+  const t = document.createElement('textarea');
+  t.value = v; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, v.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { }
+  t.remove();
+  if (ok) { msg('Key copied.', true); return; }
+  pskVisible(true); $('psk').focus(); $('psk').select();
+  msg('This browser blocks copying here: the key is selected, copy it by hand.');
+};
+$('pskset').onclick = async () => {
+  const v = $('psk').value.trim();
+  if (!/^[0-9a-fA-F]{64}$/.test(v)) { msg('The PSK is 64 hexadecimal digits.'); return; }
+  if (!confirm('Set this ShieldNet key and restart? Controllers with the old key can no longer connect.')) return;
+  try { await api('PUT', '/api/psk', { psk: v }); $('psk').value = ''; pskVisible(false); msg('Key set; restarting…', true); }
   catch (e) { msg(e.message); }
 };
 $('wifi').onclick = async () => {
