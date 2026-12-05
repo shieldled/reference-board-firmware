@@ -7,23 +7,117 @@ HTTP API and a control page.
 
 ## Build
 
+### Requirements
+
+- ESP-IDF **v6.0**, either:
+  - the `espressif/idf:v6.0` Docker image (no local install needed), or
+  - a local ESP-IDF v6.0 install.
+- git, to fetch the libshieldnet submodule.
+- Internet access on the first build: the ESP-IDF component manager downloads
+  `mdns`, `cjson` and `libsodium` into `managed_components/`. The versions are
+  pinned in `dependencies.lock`.
+
+### Get the sources
+
 ```sh
-git clone --recursive <this repo>          # or: git submodule update --init
-make docker-build                          # espressif/idf:v6.0 (rootless docker)
-make build IDF_EXPORT=~/esp/esp-idf-v6.0/export.sh   # or a local ESP-IDF v6.0
-make flash PORT=/dev/ttyACM0 && make monitor PORT=/dev/ttyACM0
+git clone --recursive <this repo>
+# or, in a clone made without --recursive:
+git submodule update --init
 ```
 
-libshieldnet is the submodule `components/shieldnet/libshieldnet`, pinned to 1.1.0.
-`components/shieldnet` turns it into an ESP-IDF component using its
-`shieldnet.cmake`. The other dependencies come from the component registry
-(`mdns`, `cjson`, `libsodium`).
+libshieldnet is the submodule `components/shieldnet/libshieldnet`, pinned to
+1.1.0. `components/shieldnet` turns it into an ESP-IDF component through the
+library's `shieldnet.cmake`. The make targets fetch the submodule if it is
+missing.
 
-Build options are in `idf.py menuconfig` → **ShieldLED S3 firmware**: the
-ShieldNet port (default 7700), the LEDs per output on first boot, where the LED
-DMA buffer lives (see below), an open provisioning AP (development only), the
-OLED, the SD card and its upload limit, and whether the PSK can be changed over
-HTTP (off by default).
+### Compile
+
+With Docker:
+
+```sh
+make docker-build
+```
+
+This runs `idf.py -B build build` in `espressif/idf:v6.0`, with the project
+mounted at `/project`. The Makefile assumes rootless Docker, so the container
+runs as root and files under `build/` keep your ownership. With rootful
+Docker, add `-u $(id -u):$(id -g) -e HOME=/tmp` to the `docker run` line in
+the Makefile, or `build/` ends up owned by root.
+
+With a local ESP-IDF:
+
+```sh
+make build                                   # sources ~/esp/esp-idf-v6.0/export.sh
+make build IDF_EXPORT=/path/to/export.sh     # another install
+```
+
+If `idf.py` is already on your `PATH` (`export.sh` sourced),
+`idf.py build` works too.
+
+The output is in `build/`:
+
+| File | Flash offset |
+|---|---|
+| `bootloader/bootloader.bin` | `0x0` |
+| `partition_table/partition-table.bin` | `0x8000` |
+| `shieldled_s3.bin` (the application) | `0x10000` |
+
+`build/flash_args` lists the same offsets with the flash mode, frequency and
+size (DIO, 80 MHz, 16 MB).
+
+`make clean` deletes `build/`.
+
+### Configuration
+
+The project settings are in `sdkconfig.defaults`:
+
+- target `esp32s3`, 16 MB flash, octal PSRAM, 240 MHz;
+- the custom partition table (`partitions.csv`);
+- lwIP and Wi-Fi buffer sizes (see [ShieldNet](#shieldnet)).
+
+`sdkconfig` is generated from `sdkconfig.defaults` on the first build and is
+not committed. **If you change `sdkconfig.defaults`, delete `sdkconfig`** (or
+run `make clean`) before building again: an existing `sdkconfig` takes
+precedence over the defaults.
+
+Firmware options are under `idf.py menuconfig` → **ShieldLED S3 firmware**:
+
+- the ShieldNet port (default 7700);
+- the LEDs per output on first boot;
+- where the LED DMA buffer lives (see [LED output](#led-output));
+- an open provisioning AP (development only);
+- the OLED, the SD card and its upload limit;
+- whether the PSK can be changed over HTTP (off by default).
+
+To run menuconfig in Docker:
+
+```sh
+docker run --rm -it -v "$PWD":/project -w /project espressif/idf:v6.0 idf.py -B build menuconfig
+```
+
+### Flash
+
+Connect the board's USB port. With a local ESP-IDF:
+
+```sh
+make flash PORT=/dev/ttyACM0
+make monitor PORT=/dev/ttyACM0               # Ctrl+] quits
+```
+
+After a Docker build, flash with esptool (`pip install esptool`):
+
+```sh
+cd build && esptool.py --chip esp32s3 -p /dev/ttyACM0 -b 921600 write_flash @flash_args
+```
+
+If the port does not appear or flashing does not start, hold BOOT, press
+RESET, then release BOOT to enter the ROM bootloader.
+
+Flashing does not erase NVS, so the provisioning survives a reflash. To start
+from scratch:
+
+- hold the button for 5 s (factory reset), or
+- run `esptool.py --chip esp32s3 -p /dev/ttyACM0 erase_flash` before flashing.
 
 ## Pins
 
@@ -166,6 +260,19 @@ and counted in STATUS `dropped`.
 ## HTTP API
 
 The API is JSON on port 80, and request bodies must be `application/json`.
+
+Request bodies are limited by `Content-Length`, checked before any of the body
+is read:
+
+| Route | Body limit |
+|---|---|
+| JSON endpoints | 2 KiB (most handlers accept 512 bytes) |
+| SD uploads | `CONFIG_FW_SD_MAX_UPLOAD_KB` |
+| Every other route | none allowed |
+
+An oversized body gets `413`. Any request with a body that is refused (`401`,
+`413`, `415`, …) gets `Connection: close`, and the device closes the connection
+instead of reading the rest. A body must arrive within 10 s plus 1 s per 8 KiB.
 Authenticated calls send
 `Authorization: Bearer <token>`, using the token from `/api/login`. Tokens are
 kept in RAM: there are 4 slots, each valid for 12 h, and a restart logs everyone

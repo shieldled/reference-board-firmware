@@ -109,7 +109,7 @@ static esp_err_t h_provision(httpd_req_t *req)
 {
     cJSON *body = http_read_json(req, HTTP_JSON_MAX);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     const char *ssid = http_json_str(body, "ssid");
     const char *wpass = http_json_str(body, "wifi_password");
@@ -192,21 +192,22 @@ static esp_err_t h_not_found(httpd_req_t *req, httpd_err_code_t err)
     httpd_resp_set_status(req, "303 See Other");
     httpd_resp_set_hdr(req, "Location", s_url);
     /* iOS only detects the portal if the reply has a body. */
-    return httpd_resp_sendstr(req, "Redirecting to the setup page");
+    esp_err_t r = httpd_resp_sendstr(req, "Redirecting to the setup page");
+    return r != ESP_OK ? r : http_rejected(req);
 }
 
-static const httpd_uri_t s_uris[] = {
-    { .uri = "/", .method = HTTP_GET, .handler = h_root },
-    { .uri = "/api/info", .method = HTTP_GET, .handler = h_info },
-    { .uri = "/api/scan", .method = HTTP_GET, .handler = h_scan },
-    { .uri = "/api/provision", .method = HTTP_POST, .handler = h_provision },
-    { .uri = "/generate_204", .method = HTTP_GET, .handler = h_redirect },
-    { .uri = "/gen_204", .method = HTTP_GET, .handler = h_redirect },
-    { .uri = "/hotspot-detect.html", .method = HTTP_GET, .handler = h_redirect },
-    { .uri = "/connecttest.txt", .method = HTTP_GET, .handler = h_redirect },
-    { .uri = "/ncsi.txt", .method = HTTP_GET, .handler = h_redirect },
-    { .uri = "/canonical.html", .method = HTTP_GET, .handler = h_redirect },
-    { .uri = "/success.txt", .method = HTTP_GET, .handler = h_redirect },
+static const http_route_t s_routes[] = {
+    { "/", HTTP_GET, h_root, 0 },
+    { "/api/info", HTTP_GET, h_info, 0 },
+    { "/api/scan", HTTP_GET, h_scan, 0 },
+    { "/api/provision", HTTP_POST, h_provision, HTTP_JSON_MAX },
+    { "/generate_204", HTTP_GET, h_redirect, 0 },
+    { "/gen_204", HTTP_GET, h_redirect, 0 },
+    { "/hotspot-detect.html", HTTP_GET, h_redirect, 0 },
+    { "/connecttest.txt", HTTP_GET, h_redirect, 0 },
+    { "/ncsi.txt", HTTP_GET, h_redirect, 0 },
+    { "/canonical.html", HTTP_GET, h_redirect, 0 },
+    { "/success.txt", HTTP_GET, h_redirect, 0 },
 };
 
 esp_err_t portal_start(void)
@@ -220,14 +221,13 @@ esp_err_t portal_start(void)
     esp_log_level_set("httpd_parse", ESP_LOG_ERROR);
 
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = sizeof(s_uris) / sizeof(s_uris[0]) + 2;
+    cfg.max_uri_handlers = sizeof(s_routes) / sizeof(s_routes[0]) + 2;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 8192; /* Argon2 and the key derivation run in handlers */
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");
-    for (size_t i = 0; i < sizeof(s_uris) / sizeof(s_uris[0]); i++) {
-        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &s_uris[i]), TAG, "URI %s", s_uris[i].uri);
-    }
+    ESP_RETURN_ON_ERROR(http_register_routes(server, s_routes, sizeof(s_routes) / sizeof(s_routes[0])),
+                        TAG, "routes");
     ESP_RETURN_ON_ERROR(httpd_register_err_handler(server, HTTPD_404_NOT_FOUND, h_not_found), TAG, "404");
 
     dns_server_config_t dns = DNS_SERVER_CONFIG_SINGLE("*", "WIFI_AP_DEF");

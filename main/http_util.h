@@ -31,13 +31,31 @@ bool http_require_auth(httpd_req_t *req);
 /* The bearer token of the request, or false. */
 bool http_bearer(httpd_req_t *req, char *token, size_t cap);
 
+/* A route: its handler runs only for a body of at most max_body bytes. The
+ * table must outlive the server (httpd keeps a pointer to each entry). */
+typedef struct {
+    const char *uri;
+    httpd_method_t method;
+    esp_err_t (*handler)(httpd_req_t *req);
+    size_t max_body;
+} http_route_t;
+esp_err_t http_register_routes(httpd_handle_t server, const http_route_t *routes, size_t n);
+
+/* What a handler returns after an error response (http_send_error returns it
+ * already): with a request body, ESP_FAIL, so httpd closes the connection
+ * rather than draining the unread body. */
+esp_err_t http_rejected(httpd_req_t *req);
+
 /* Restarts the chip after ms, so the response gets out first. From then on
  * every authenticated or body-carrying request answers 503. */
 void http_schedule_reboot(int ms);
 /* Sends 503 and returns true once a restart is scheduled. */
 bool http_reboot_pending(httpd_req_t *req);
-/* httpd_req_recv, giving up after a bounded number of receive timeouts. */
-int http_recv(httpd_req_t *req, char *buf, size_t len);
+/* When the request's whole body must have arrived (esp_timer time, us). */
+int64_t http_body_deadline(httpd_req_t *req);
+/* httpd_req_recv, retrying receive timeouts until the deadline; past it,
+ * HTTPD_SOCK_ERR_TIMEOUT. */
+int http_recv(httpd_req_t *req, char *buf, size_t len, int64_t deadline);
 
 /* Security headers for every response. */
 void http_common_headers(httpd_req_t *req);

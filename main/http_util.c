@@ -8,6 +8,7 @@
 
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_check.h"
 #include "esp_timer.h"
 #include "sodium.h"
 
@@ -16,9 +17,11 @@
 
 static const char *TAG = "http";
 
-/* A body that stalls longer than this many receive timeouts is abandoned, so
- * one slow client cannot hold the single httpd task. */
-#define RECV_TIMEOUTS_MAX 2
+/* A whole body must arrive within BODY_BASE_US plus its length at
+ * BODY_MIN_RATE bytes/s, so one slow client cannot hold the single httpd task
+ * by trickling bytes. */
+#define BODY_BASE_US  (10 * 1000000LL)
+#define BODY_MIN_RATE 8192
 
 static volatile bool s_reboot_pending;
 
@@ -70,19 +73,63 @@ esp_err_t http_send_ok(httpd_req_t *req)
     return http_send_json(req, 200, o);
 }
 
-esp_err_t http_send_error(httpd_req_t *req, int status, const char *msg)
+esp_err_t http_rejected(httpd_req_t *req)
 {
-    cJSON *o = cJSON_CreateObject();
-    cJSON_AddStringToObject(o, "error", msg);
-    return http_send_json(req, status, o);
+    /* ESP_FAIL makes httpd close the connection. Otherwise it would read and
+     * discard whatever is left of the body, which a client can trickle in. */
+    return req->content_len > 0 ? ESP_FAIL : ESP_OK;
 }
 
-int http_recv(httpd_req_t *req, char *buf, size_t len)
+esp_err_t http_send_error(httpd_req_t *req, int status, const char *msg)
 {
-    int timeouts = 0;
+    if (req->content_len > 0) {
+        httpd_resp_set_hdr(req, "Connection", "close");
+    }
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "error", msg);
+    esp_err_t err = http_send_json(req, status, o);
+    return err != ESP_OK ? err : http_rejected(req);
+}
+
+/* Every route's handler: refuses a body over the route's limit before the
+ * route sees it (a GET or a body-less POST has a limit of 0). */
+static esp_err_t guard(httpd_req_t *req)
+{
+    const http_route_t *rt = req->user_ctx;
+    if (req->content_len > rt->max_body) {
+        return http_send_error(req, 413, rt->max_body == 0 ? "no body expected" : "body too large");
+    }
+    return rt->handler(req);
+}
+
+esp_err_t http_register_routes(httpd_handle_t server, const http_route_t *routes, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        const httpd_uri_t u = {
+            .uri = routes[i].uri,
+            .method = routes[i].method,
+            .handler = guard,
+            .user_ctx = (void *)&routes[i],
+        };
+        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &u), TAG, "URI %s", routes[i].uri);
+    }
+    return ESP_OK;
+}
+
+int64_t http_body_deadline(httpd_req_t *req)
+{
+    return esp_timer_get_time() + BODY_BASE_US +
+           (int64_t)req->content_len * 1000000LL / BODY_MIN_RATE;
+}
+
+int http_recv(httpd_req_t *req, char *buf, size_t len, int64_t deadline)
+{
     for (;;) {
+        if (esp_timer_get_time() >= deadline) {
+            return HTTPD_SOCK_ERR_TIMEOUT;
+        }
         int r = httpd_req_recv(req, buf, len);
-        if (r != HTTPD_SOCK_ERR_TIMEOUT || ++timeouts > RECV_TIMEOUTS_MAX) {
+        if (r != HTTPD_SOCK_ERR_TIMEOUT) {
             return r;
         }
     }
@@ -119,9 +166,10 @@ cJSON *http_read_json(httpd_req_t *req, size_t max)
         http_send_error(req, 500, "no memory");
         return NULL;
     }
+    const int64_t deadline = http_body_deadline(req);
     size_t got = 0;
     while (got < len) {
-        int r = http_recv(req, buf + got, len - got);
+        int r = http_recv(req, buf + got, len - got, deadline);
         if (r <= 0) {
             sodium_memzero(buf, len + 1);
             free(buf);

@@ -146,7 +146,7 @@ static esp_err_t h_login(httpd_req_t *req)
 {
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     char token[AUTH_TOKEN_HEX_LEN + 1];
     auth_result_t r = auth_login(http_json_str(body, "password"), token, sizeof(token));
@@ -180,7 +180,7 @@ static esp_err_t h_logout(httpd_req_t *req)
 {
     char token[AUTH_TOKEN_HEX_LEN + 1];
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     if (http_bearer(req, token, sizeof(token))) {
         auth_logout(token);
@@ -203,7 +203,7 @@ static cJSON *config_json(const fw_settings_t *s)
 static esp_err_t h_config_get(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     fw_settings_t s;
     config_get(&s);
@@ -292,11 +292,11 @@ static bool apply_config(fw_settings_t *s, void *arg)
 static esp_err_t h_config_put(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     cJSON *body = http_read_json(req, 1024);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     config_req_t r = { .body = body };
     fw_settings_t s;
@@ -335,7 +335,7 @@ static cJSON *demo_json(void)
 static esp_err_t h_demo_get(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     return http_send_json(req, 200, demo_json());
 }
@@ -363,11 +363,11 @@ static bool apply_demo(fw_settings_t *s, void *arg)
 static esp_err_t h_demo_put(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     fw_settings_t s;
     esp_err_t err = config_update(apply_demo, body, &s);
@@ -387,11 +387,11 @@ static esp_err_t h_demo_put(httpd_req_t *req)
 static esp_err_t h_wifi(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     const char *ssid = http_json_str(body, "ssid");
     const char *pass = http_json_str(body, "password");
@@ -409,14 +409,14 @@ static esp_err_t h_wifi(httpd_req_t *req)
 static esp_err_t h_psk(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
 #if !CONFIG_FW_API_ALLOW_PSK_CHANGE
     return http_send_error(req, 403, "PSK changes over HTTP are disabled; factory reset instead");
 #else
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     const char *hex = http_json_str(body, "psk");
     uint8_t psk[32], k_dev[32], device_id[8];
@@ -446,11 +446,11 @@ static esp_err_t h_psk(httpd_req_t *req)
 static esp_err_t h_password(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     const char *cur = http_json_str(body, "current");
     const char *new_pw = http_json_str(body, "new");
@@ -481,7 +481,7 @@ static esp_err_t h_password(httpd_req_t *req)
 static esp_err_t h_reboot(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     http_schedule_reboot(1000);
     return http_send_ok(req);
@@ -490,7 +490,7 @@ static esp_err_t h_reboot(httpd_req_t *req)
 static esp_err_t h_factory_reset(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     if (config_factory_reset() != ESP_OK) {
         return http_send_error(req, 500, "erase failed");
@@ -539,7 +539,7 @@ static bool sd_ready(httpd_req_t *req)
 static esp_err_t h_sd_list(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     DIR *dir = opendir(SD_MOUNT_POINT);
     if (dir == NULL) {
@@ -577,7 +577,7 @@ static esp_err_t h_sd_list(httpd_req_t *req)
 static esp_err_t h_sd_get(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
     if (!sd_name(req, path, sizeof(path))) {
@@ -605,7 +605,7 @@ static esp_err_t h_sd_get(httpd_req_t *req)
 static esp_err_t h_sd_put(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
     if (!sd_name(req, path, sizeof(path))) {
@@ -621,9 +621,10 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     }
     static char chunk[4096];
     size_t left = req->content_len;
+    const int64_t deadline = http_body_deadline(req);
     bool ok = true;
     while (ok && left > 0) {
-        int r = http_recv(req, chunk, left < sizeof(chunk) ? left : sizeof(chunk));
+        int r = http_recv(req, chunk, left < sizeof(chunk) ? left : sizeof(chunk), deadline);
         ok = r > 0 && fwrite(chunk, 1, (size_t)r, f) == (size_t)r;
         if (ok) {
             left -= (size_t)r;
@@ -655,7 +656,7 @@ static esp_err_t h_sd_put(httpd_req_t *req)
 static esp_err_t h_sd_delete(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
-        return ESP_OK;
+        return http_rejected(req);
     }
     char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
     if (!sd_name(req, path, sizeof(path))) {
@@ -669,41 +670,42 @@ static esp_err_t h_sd_delete(httpd_req_t *req)
 
 /* ---- server ------------------------------------------------------------ */
 
-static const httpd_uri_t s_uris[] = {
-    { .uri = "/", .method = HTTP_GET, .handler = h_root },
-    { .uri = "/api/info", .method = HTTP_GET, .handler = h_info },
-    { .uri = "/api/status", .method = HTTP_GET, .handler = h_status },
-    { .uri = "/api/effects", .method = HTTP_GET, .handler = h_effects },
-    { .uri = "/api/login", .method = HTTP_POST, .handler = h_login },
-    { .uri = "/api/logout", .method = HTTP_POST, .handler = h_logout },
-    { .uri = "/api/config", .method = HTTP_GET, .handler = h_config_get },
-    { .uri = "/api/config", .method = HTTP_PUT, .handler = h_config_put },
-    { .uri = "/api/demo", .method = HTTP_GET, .handler = h_demo_get },
-    { .uri = "/api/demo", .method = HTTP_PUT, .handler = h_demo_put },
-    { .uri = "/api/wifi", .method = HTTP_PUT, .handler = h_wifi },
-    { .uri = "/api/psk", .method = HTTP_PUT, .handler = h_psk },
-    { .uri = "/api/password", .method = HTTP_PUT, .handler = h_password },
-    { .uri = "/api/reboot", .method = HTTP_POST, .handler = h_reboot },
-    { .uri = "/api/factory-reset", .method = HTTP_POST, .handler = h_factory_reset },
-    { .uri = "/api/sd", .method = HTTP_GET, .handler = h_sd_list },
-    { .uri = SD_PREFIX "*", .method = HTTP_GET, .handler = h_sd_get },
-    { .uri = SD_PREFIX "*", .method = HTTP_PUT, .handler = h_sd_put },
-    { .uri = SD_PREFIX "*", .method = HTTP_DELETE, .handler = h_sd_delete },
+#define SD_MAX_BODY ((size_t)CONFIG_FW_SD_MAX_UPLOAD_KB * 1024)
+
+static const http_route_t s_routes[] = {
+    { "/", HTTP_GET, h_root, 0 },
+    { "/api/info", HTTP_GET, h_info, 0 },
+    { "/api/status", HTTP_GET, h_status, 0 },
+    { "/api/effects", HTTP_GET, h_effects, 0 },
+    { "/api/login", HTTP_POST, h_login, HTTP_JSON_MAX },
+    { "/api/logout", HTTP_POST, h_logout, 0 },
+    { "/api/config", HTTP_GET, h_config_get, 0 },
+    { "/api/config", HTTP_PUT, h_config_put, HTTP_JSON_MAX },
+    { "/api/demo", HTTP_GET, h_demo_get, 0 },
+    { "/api/demo", HTTP_PUT, h_demo_put, HTTP_JSON_MAX },
+    { "/api/wifi", HTTP_PUT, h_wifi, HTTP_JSON_MAX },
+    { "/api/psk", HTTP_PUT, h_psk, HTTP_JSON_MAX },
+    { "/api/password", HTTP_PUT, h_password, HTTP_JSON_MAX },
+    { "/api/reboot", HTTP_POST, h_reboot, 0 },
+    { "/api/factory-reset", HTTP_POST, h_factory_reset, 0 },
+    { "/api/sd", HTTP_GET, h_sd_list, 0 },
+    { SD_PREFIX "*", HTTP_GET, h_sd_get, 0 },
+    { SD_PREFIX "*", HTTP_PUT, h_sd_put, SD_MAX_BODY },
+    { SD_PREFIX "*", HTTP_DELETE, h_sd_delete, 0 },
 };
 
 esp_err_t http_api_start(void)
 {
     auth_init();
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = sizeof(s_uris) / sizeof(s_uris[0]);
+    cfg.max_uri_handlers = sizeof(s_routes) / sizeof(s_routes[0]);
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 8192; /* Argon2 verification and the key derivation */
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");
-    for (size_t i = 0; i < sizeof(s_uris) / sizeof(s_uris[0]); i++) {
-        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &s_uris[i]), TAG, "URI %s", s_uris[i].uri);
-    }
+    ESP_RETURN_ON_ERROR(http_register_routes(server, s_routes, sizeof(s_routes) / sizeof(s_routes[0])),
+                        TAG, "routes");
     ESP_LOGI(TAG, "HTTP API on port 80");
     return ESP_OK;
 }
