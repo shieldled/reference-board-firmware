@@ -1,0 +1,107 @@
+# Hardware
+
+## Pins
+
+| Function | GPIO | Notes |
+|---|---|---|
+| LED outputs 0–3 | 9, 10, 11, 12 | LCD_CAM i80 data lines 0–3, driven by GDMA |
+| LED output enable (OE) | 13 | active low; gates the four outputs |
+| Spare | 21 | used during start-up only (see below): leave unconnected |
+| Status LED | 5 | active high |
+| User button (USR_BTN) | 4 | active low, internal pull-up |
+| SD card power | 14 | active low (P-MOSFET) |
+| SD card detect | 1 | active low |
+| SDMMC CLK / CMD / D0–D3 | 40 / 41 / 39 / 38 / 2 / 42 | 4-bit, falls back to 1-bit |
+| OLED SCL / SDA | 17 / 18 | SSD1306 128×64 at 0x3C or 0x3D, optional |
+
+All pins are defined in `main/board.h`. The LCD driver insists on a pin for
+data lines 4–7, D/C and WR even though nothing uses them; they are all routed
+to GPIO 21 while the bus is created, and the pin is released right after.
+
+## LED outputs
+
+Each output drives one strip. All four outputs carry the same LED type and the
+same number of LEDs, set on the control page (**Strips**) or with
+`PUT /api/config`:
+
+| LED type | Chip | Bytes on the wire | LEDs per output |
+|---|---|---|---|
+| `rgb` | WS2812B and compatibles | G, R, B | 1–1024 |
+| `rgbw` | SK6812 RGBW | G, R, B, W | 1–768 |
+
+The strips show one of two sources:
+
+- **Controller (default).** ShieldNet PIXEL_FRAMEs are shown as they arrive.
+  A frame lists pixels strip by strip: with N LEDs per output, pixel `i` goes
+  to LED `i % N` of output `i / N`. So output 0 is pixels 0…N-1, output 1 is
+  N…2N-1, and so on. Pixels are always 4 bytes (R, G, B, W) on the wire; W is
+  ignored on RGB strips. A frame shorter than 4 × N updates only the pixels it
+  carries; the rest keep their colour.
+- **Demo mode.** The built-in effects (see [Demo effects](demo-effects.md)).
+  While demo mode is on, controller frames are dropped and counted as dropped.
+
+What else affects the output:
+
+- **Brightness** (0–255) scales everything sent to the strips, controller
+  frames and demo effects alike. The control page slider saves it. A
+  controller's SET_BRIGHTNESS applies until the next restart.
+- **Output enable.** A controller can switch the outputs off (SET_OUTPUT). The
+  strips are sent black first, then OE is released, because the LEDs hold their
+  last colour. Switching back on restores the picture. This is not saved.
+- **Refresh.** A new frame goes out as soon as one arrives, a demo frame is
+  due, or a setting changes. With nothing new, the last frame is re-sent every
+  second, so a strip that missed a frame (a loose connector, noise) recovers by
+  itself.
+- **At start-up** OE stays released, so the outputs are quiet while the board
+  boots. The first frame goes out about a second after power-up: black, or the
+  demo effect if demo mode was left on. It replaces whatever the strips showed
+  before a restart.
+
+Changing the LED type or the LEDs per output clears the frame buffer and ends
+the current ShieldNet session, because the controller's `DEVICE_INFO` no longer
+describes the strips; the controller reconnects and reads the new layout.
+
+## User button
+
+| Press | Action |
+|---|---|
+| Short press (under 1 s) | Toggle demo mode. The setting is saved, so it survives a restart |
+| Hold 5 s or more, then release | Factory reset: erases all settings (Wi-Fi, ShieldNet key, admin password, LED settings) and restarts in setup mode |
+
+- Presses between 1 s and 5 s do nothing.
+- After 5 s the status LED flickers fast: release the button to reset, or keep
+  holding and nothing changes until you let go.
+- A button held while the board boots is ignored until it is released, so a
+  stuck button cannot reset the board.
+- The button works in setup mode and in normal operation.
+
+## Status LED
+
+| Pattern | Meaning |
+|---|---|
+| Fast blink (4 Hz) | Setup mode: join the setup network |
+| Slow blink (1 Hz) | Connecting to Wi-Fi (retries every 1–30 s if the network is unavailable) |
+| Short flash every 2 s | Online, no ShieldNet controller connected |
+| On, with a short blink off every 2 s | A controller is connected |
+| Fast flicker | Button held for 5 s: release to factory reset |
+
+## OLED display
+
+An SSD1306 128×64 display on the I2C header is detected at start-up (address
+0x3C or 0x3D); without one the firmware runs the same. It refreshes twice a
+second.
+
+| Mode | Lines shown |
+|---|---|
+| Setup | `SETUP MODE`, the setup network name and password, the setup page address |
+| Normal | Label; Wi-Fi state and network; IP address and ShieldNet port; controller (frames per second, or `none`); outputs × LEDs, type and brightness; demo effect or `off`; `Output disabled` when a controller switched the outputs off |
+
+## SD card
+
+A microSD card (FAT) is mounted at start-up if one is inserted; insert or swap
+cards with the board off. Files in the card's root can be listed, downloaded,
+uploaded and deleted from the control page or the API (`/api/sd`). Names are
+1–64 characters of `A–Z a–z 0–9 . _ -`; files with other names are listed but
+cannot be fetched or deleted. Uploads are limited to
+`CONFIG_FW_SD_MAX_UPLOAD_KB` (1 MiB by default). The firmware does not read the
+files itself.

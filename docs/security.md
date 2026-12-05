@@ -1,0 +1,155 @@
+# Security and production
+
+## Security notes
+
+- The station-mode API is **plain HTTP**. On a network you do not trust, the
+  login password can be read in transit. So can a PSK set from the control
+  page (`/api/psk`): anyone who captures it can control every device that
+  uses it. Set a key only on a network you trust, or build with
+  `CONFIG_FW_API_ALLOW_PSK_CHANGE` off and re-key through a factory reset and
+  the provisioning AP.
+- The firmware wipes the PSK and passwords from its own buffers. Copies in
+  esp_http_server's receive buffers and lwIP's packet buffers are freed
+  without being wiped.
+- The login throttle is per device, not per client: a host on the LAN can keep
+  the admin locked out by sending wrong passwords.
+- NVS is not encrypted by default, so anyone who can read the flash can read
+  `k_dev`. For production, enable flash encryption and NVS encryption. That
+  burns eFuses, which is why it is not on by default here.
+- The provisioning AP password is stored for each unit so that it can be
+  printed on a label. A factory reset generates a new one.
+- That password is 8 digits, chosen to be easy to type. A WPA2 client's
+  handshake, once captured, can be brute-forced offline in minutes, which
+  exposes the PSK typed into the setup form. WPA3 clients are not exposed to
+  this. Provision where nobody can listen in, or from a WPA3-capable phone.
+- ICMP and IP reassembly are disabled in lwIP (transport 9.4, 5.7).
+
+## Production checklist
+
+This firmware is a reference design. It is built for development: the flash is
+readable, the control page is plain HTTP and the logs are verbose. Work through
+this list before you ship units. Items marked **(not implemented)** need code;
+the others are configuration, tooling or testing.
+
+### Security
+
+- [ ] **Flash encryption (release mode).** Without it, anyone holding a board
+  can read `k_dev`, the Wi-Fi password and the admin password hash over USB
+  with esptool. `k_dev` lets them impersonate the device, and the Argon2id
+  hash can be attacked offline. Enable `CONFIG_SECURE_FLASH_ENC_ENABLED` in
+  release mode. This burns eFuses and cannot be undone: try it on a few
+  boards first.
+- [ ] **NVS encryption.** Turn on `CONFIG_NVS_ENCRYPTION` with the HMAC-based
+  scheme (`CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC`), so NVS keys are derived
+  from an eFuse key rather than stored in a keys partition.
+- [ ] **Secure Boot V2.** Only images signed with your key boot
+  (`CONFIG_SECURE_BOOT`). Keep the signing key off the build machines, in an
+  HSM or an offline machine. Release mode also disables JTAG.
+- [ ] **Lock down the ROM download mode.** Choose
+  `CONFIG_SECURE_ENABLE_SECURE_ROM_DL_MODE` (secure download mode: flashing
+  only, no reading back) or `CONFIG_SECURE_DISABLE_ROM_DL_MODE`, so a board in
+  the field cannot be read out or freely reflashed over USB.
+- [ ] **HTTPS for the control page (not implemented).** Today passwords, login
+  tokens and a PSK set from the control page cross the LAN in clear text. The
+  intended design:
+  - Generate an RSA-2048 key and an X.509 certificate for each board **at
+    flashing time** on the production station, not on the board. Use the name
+    `shieldled-<mac>.local`, with the MAC read through esptool.
+  - Sign it with your own CA, and install the CA on the devices that open the
+    control page. They then get no browser warning. Self-signed certificates
+    also work, but every browser warns once.
+  - Store the key and certificate in their own NVS partition (for example
+    `tls`, after the app), written with `nvs_partition_gen.py` and esptool.
+    Factory reset erases only `nvs`, so the certificate survives it.
+  - Serve the API with `esp_https_server` on 443, with mbedTLS buffers in
+    PSRAM (`CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC`). Port 80 only redirects
+    (`308` keeps the method of API calls). Fall back to HTTP when no
+    certificate is present.
+  - Show the certificate's SHA-256 fingerprint on the OLED, on `/api/info`
+    and on the setup page, so users can check it.
+  - Keep the setup portal on HTTP: phones only detect captive portals over
+    HTTP, and the setup network is WPA2/WPA3-protected.
+  - Do not send HSTS: with private certificates on `.local` names, it can lock
+    users out after a re-key.
+  - Without flash encryption, the TLS key is as readable as `k_dev`.
+- [ ] **PSK changes over HTTP.** Until HTTPS is in place, build with
+  `CONFIG_FW_API_ALLOW_PSK_CHANGE` off, so re-keying goes through a factory
+  reset and the WPA-protected setup network.
+- [ ] **Setup network password.** 8 digits can be brute-forced offline from a
+  captured WPA2 handshake. Use a longer random password (print it on the unit
+  label or show it as a QR code on the OLED), or run the setup network
+  WPA3-only (`WIFI_AUTH_WPA3_PSK`).
+- [ ] **Open setup network off.** `CONFIG_FW_PROV_AP_OPEN` must be `n`.
+- [ ] **Quiet the console.** The setup network password is logged at WARN on
+  every unprovisioned boot (`main/app_main.c`). Remove that line, or set the
+  log level to ERROR (`CONFIG_LOG_DEFAULT_LEVEL_ERROR`), if anyone can attach
+  to the USB port.
+- [ ] **Login throttling per client (not implemented).** The throttle is per
+  device: any LAN host can keep the admin locked out. Throttle per source
+  address, or accept the risk on trusted networks.
+- [ ] **Unauthenticated endpoints.** `/api/info` and `/api/status` show the
+  SSID, IP, device ID and counters to anyone on the LAN. Put them behind login
+  if that matters for your installations.
+- [ ] **DNS rebinding (not implemented).** Check the `Host` header against the
+  device's hostname and IP, so a malicious web page cannot reach the API
+  through the user's browser.
+- [ ] **Firmware updates (not implemented).** There is no OTA: the partition
+  table has a single factory app. If units must be updated in the field, add
+  `ota_0`/`ota_1` partitions, signed images (Secure Boot), and rollback
+  (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`).
+- [ ] **Physical factory reset.** Anyone who can hold the button for 5 s can
+  wipe a unit and take it over through the setup network. Mount the board so
+  the button is not reachable, if that matters.
+- [ ] **Key management.** Generate each installation's PSK on a trusted
+  machine and keep it in a password manager or vault. Re-key the installation
+  if a unit is lost without flash encryption.
+
+### Quality and reliability
+
+- [ ] **LED signal on the real hardware.** Measure T0H, T1H and the bit
+  period with a scope on all four outputs, through the level shifter, at the
+  end of the longest cable. The targets are 312 ns, 625 ns and 1.25 µs. Check
+  colour order and a full-length 1024 (RGB) or 768 (RGBW) strip.
+- [ ] **Power.** Inject power along long strips. Confirm the supply holds at
+  full white at the brightness you allow, and that the board does not brown
+  out when every LED turns on at once.
+- [ ] **Outputs at power-up.** Confirm OE keeps the strips dark from power-on
+  until the first frame (about 1 s), with a scope on the data lines.
+- [ ] **Soak test.** Stream full-size frames (4 × 1024 RGB at 30 fps) from a
+  real controller for 24 h or more. Watch for crashes and resets, and check
+  `refresh_errors`, `dropped` and `min_free_internal` in `/api/status`.
+- [ ] **Open issue: GDMA link error.** `gdma_link_mount_buffers ... lli full`
+  was logged once during bring-up. Find out why before shipping (see
+  `main/leds.c` and esp_lcd's i80 driver).
+- [ ] **Stack and heap margins.** The HTTP task overflowed at 8 KB (Argon2id)
+  and now has 16 KB. Measure every task's high-water mark under load
+  (`uxTaskGetStackHighWaterMark`) and keep at least 25 % free. Run a build with
+  `CONFIG_HEAP_POISONING_COMPREHENSIVE` and
+  `CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK` through the soak test.
+- [ ] **Network faults.** Restart the access point, move it to another
+  channel, give the board a new DHCP lease, and take Wi-Fi away for minutes and
+  hours. The board must come back by itself, and the controller must
+  reconnect.
+- [ ] **Hostile input.** Fuzz the HTTP API (oversized and malformed bodies,
+  slow clients), and send ShieldNet frames that are malformed, out of order or
+  replayed.
+- [ ] **Interoperability.** Run the libshieldnet and goshieldnet controller
+  test suites against a unit.
+- [ ] **Watchdogs and crash data.** Review the task watchdog timeout (30 s
+  here) and keep the brownout detector on. Store core dumps in flash
+  (`CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH`, encrypted under flash encryption) so
+  field crashes can be analysed.
+- [ ] **Wi-Fi country.** The firmware does not set a regulatory domain. Set it
+  for your markets with `esp_wifi_set_country_code`.
+- [ ] **Releases.** Build from a git tag, so the version reads `v1.2.0`
+  rather than a `-dirty` hash. Pin the build image by digest
+  (`espressif/idf@sha256:…`), and keep `dependencies.lock` and the
+  libshieldnet submodule pinned. Archive the ELF of every release to decode
+  field backtraces.
+- [ ] **Production flashing.** Script the station: flash the bootloader,
+  partition table and app (and the TLS partition once HTTPS exists). Read the
+  MAC, record it with the unit's serial number, then boot once and record the
+  setup network password for the label.
+- [ ] **SD card.** FAT can be corrupted by a power cut during a write. If the
+  card holds anything important, write files only when needed and test pulling
+  the power mid-upload.

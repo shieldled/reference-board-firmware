@@ -1,0 +1,56 @@
+# HTTP API
+
+The API is JSON on port 80, and request bodies must be `application/json`.
+
+Request bodies are limited by `Content-Length`, checked before any of the body
+is read:
+
+| Route | Body limit |
+|---|---|
+| JSON endpoints | 2 KiB (most handlers accept 512 bytes) |
+| SD uploads | `CONFIG_FW_SD_MAX_UPLOAD_KB` |
+| Every other route | none allowed |
+
+An oversized body gets `413`. Any request with a body that is refused (`401`,
+`413`, `415`, …) gets `Connection: close`, and the device closes the connection
+instead of reading the rest. A body must arrive within 10 s plus 1 s per 8 KiB,
+and the server waits at most 1 s for each receive or send on a connection.
+Authenticated calls send
+`Authorization: Bearer <token>`, using the token from `/api/login`. Tokens are
+kept in RAM: there are 4 slots, each valid for 12 h, and a restart logs everyone
+out. After 3 wrong passwords, the wait before each further attempt doubles, up
+to 5 minutes. The same throttle applies to the current-password check in
+`PUT /api/password`.
+
+| Method and path | Auth | Body → response |
+|---|---|---|
+| `GET /` | – | Control page |
+| `GET /api/info` | – | firmware, device_id, hostname, label, mDNS service and instance, port, caps, envelope, `max_leds` per type |
+| `GET /api/status` | – | Wi-Fi, IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD |
+| `GET /api/effects` | – | `{"effects":[{"id","name"}],"speed_min","speed_max"}` |
+| `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
+| `POST /api/logout` | ✓ | Ends this token |
+| `GET /api/config` | ✓ | `{"label","led_type","leds","max_leds","brightness","port","psk_change"}` |
+| `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required` (the port takes effect after a restart). A new `led_type` without `leds` clamps the count to that type's maximum |
+| `GET /api/demo` | ✓ | `{"on","effect","name","speed"}` |
+| `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}` |
+| `PUT /api/wifi` | ✓ | `{"ssid","password"}`, then restart |
+| `PUT /api/psk` | ✓ | `{"psk":"<64 hex>"}`: new `k_dev`, then restart. The control page's ShieldNet key card uses it. `CONFIG_FW_API_ALLOW_PSK_CHANGE` turns it off (`GET /api/config` reports `psk_change`) |
+| `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
+| `POST /api/reboot` | ✓ | Restart |
+| `POST /api/factory-reset` | ✓ | Erase NVS and restart in setup mode |
+| `GET /api/sd` | ✓ | `{"files":[{"name","dir","size"}],"total","free"}` |
+| `GET /api/sd/<name>` | ✓ | File download |
+| `PUT /api/sd/<name>` | ✓ | Raw body upload (written to a temporary file, then renamed). Limit `CONFIG_FW_SD_MAX_UPLOAD_KB` |
+| `DELETE /api/sd/<name>` | ✓ | Delete |
+
+SD file names must be 1–64 characters of `[A-Za-z0-9._-]` with no leading dot,
+and only the card's root directory is reachable. Without a card, these calls
+answer 503.
+
+```sh
+T=$(curl -s -X POST http://shieldled-xxxxxxxxxxxx.local/api/login \
+      -H 'Content-Type: application/json' -d '{"password":"..."}' | jq -r .token)
+curl -X PUT http://shieldled-xxxxxxxxxxxx.local/api/demo -H "Authorization: Bearer $T" \
+     -H 'Content-Type: application/json' -d '{"on":true,"effect":1,"speed":120}'
+```

@@ -1,0 +1,32 @@
+# ShieldLED S3 firmware documentation
+
+| Page | Contents |
+|---|---|
+| [Build and flash](build.md) | Requirements, compiling with Docker or a local ESP-IDF, configuration, flashing |
+| [Hardware](hardware.md) | Pins, LED outputs, user button, status LED, OLED, SD card |
+| [Provisioning](provisioning.md) | The setup network and portal, what is stored |
+| [Demo effects](demo-effects.md) | The built-in effects and their speed |
+| [LED output engine](led-engine.md) | LCD_CAM + GDMA, WS281x timing, DMA buffers |
+| [Frame memory layout](frame-layout.md) | A pixel frame from the network to the data lines, byte by byte |
+| [RAM layout](memory.md) | Internal RAM and PSRAM use, buffers, tasks and stacks |
+| [Flash layout and partitions](partitions.md) | Partition table, NVS namespaces and keys, factory reset, production layouts |
+| [ShieldNet](shieldnet.md) | Socket, mDNS, geometry, buffer sizing, tasks |
+| [HTTP API](http-api.md) | Endpoints, authentication, body limits |
+| [Security and production](security.md) | Security notes and the production checklist |
+
+## Source layout
+
+```
+main/app_main.c     boot: setup mode or station mode
+main/board.h        pins
+main/config.c       NVS: settings, Wi-Fi, k_dev + device_id, password hash
+main/net.c          SoftAP (+DHCP captive URI) and station with reconnect
+main/portal.c       provisioning HTTP + captive DNS (dns_server.c, Espressif example)
+main/sn_server.c    ShieldNet device: rx/agent tasks, ops table, mDNS
+main/leds.c         4 outputs over LCD_CAM + GDMA: render task, frame buffer, OE
+main/effects.c      demo effects
+main/http_api.c     station HTTP API; auth.c sessions; http_util.c helpers
+main/button.c, status_led.c, sd_card.c, oled.c
+main/www/           provision.html, index.html (embedded)
+components/shieldnet/  libshieldnet submodule + IDF component
+```
