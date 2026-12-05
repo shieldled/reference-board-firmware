@@ -39,3 +39,7 @@ network it has an HTTP API and a control page.
 - [Security and production checklist](docs/security.md)
 
 See [docs/README.md](docs/README.md) for the source layout.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). libshieldnet and the managed components carry their own licences.

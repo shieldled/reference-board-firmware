@@ -1,7 +1,7 @@
 # RAM layout
 
 The ESP32-S3 has 512 KiB of internal SRAM. The module adds octal PSRAM, run at
-40 MHz (`CONFIG_SPIRAM_SPEED_40M`, the default) and mapped into the heap
+80 MHz (`CONFIG_SPIRAM_SPEED_80M`) and mapped into the heap
 (`CONFIG_SPIRAM_USE_MALLOC`). The firmware keeps the large, mostly sequential
 buffers in PSRAM and leaves internal RAM for stacks, drivers and anything DMA
 or ISR code touches.
