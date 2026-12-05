@@ -1,0 +1,3 @@
+[submodule "components/shieldnet/libshieldnet"]
+	path = components/shieldnet/libshieldnet
+	url = git@github.com:shieldled/libshieldnet.git

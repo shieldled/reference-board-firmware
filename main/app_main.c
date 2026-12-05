@@ -1,0 +1,85 @@
+/* Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+/*
+ * ShieldLED S3 reference firmware.
+ *
+ * Unprovisioned: a WPA2 access point and captive portal take the Wi-Fi
+ * credentials, the ShieldNet PSK (stored as k_dev only), a label and the admin
+ * password, then the board restarts.
+ * Provisioned: Wi-Fi station, the ShieldNet device on UDP (mDNS _sled_l1._udp)
+ * and the HTTP API on port 80.
+ */
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "sdkconfig.h"
+
+#include "button.h"
+#include "config.h"
+#include "http_api.h"
+#include "leds.h"
+#include "net.h"
+#include "oled.h"
+#include "portal.h"
+#include "sd_card.h"
+#include "sn_server.h"
+#include "status_led.h"
+
+static const char *TAG = "app";
+
+static void provisioning_mode(void)
+{
+#if CONFIG_FW_PROV_AP_OPEN
+    const char *pass = NULL;
+    ESP_LOGW(TAG, "provisioning access point is OPEN (CONFIG_FW_PROV_AP_OPEN): development only");
+#else
+    const char *pass = config_ap_password();
+#endif
+    ESP_ERROR_CHECK(net_start_ap(pass));
+    ESP_LOGW(TAG, "not provisioned: join Wi-Fi \"%s\" (password: %s) and open http://192.168.4.1/",
+             net_ap_ssid(), pass != NULL ? pass : "none");
+    ESP_ERROR_CHECK(portal_start());
+}
+
+static void station_mode(const fw_settings_t *s)
+{
+    ESP_ERROR_CHECK(net_start_sta(sn_server_on_ip));
+    esp_err_t err = sn_server_start(s->sn_port, s->label);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ShieldNet not started: %s", esp_err_to_name(err));
+    }
+    ESP_ERROR_CHECK(http_api_start());
+}
+
+void app_main(void)
+{
+    ESP_ERROR_CHECK(config_init());
+    fw_settings_t s;
+    config_get(&s);
+
+    ESP_ERROR_CHECK(leds_start(s.leds, s.rgbw, s.brightness, s.demo, (effect_t)s.effect, s.speed));
+    ESP_ERROR_CHECK(status_led_start());
+    ESP_ERROR_CHECK(button_start());
+
+#if CONFIG_FW_SD_ENABLE
+    esp_err_t err = sd_card_init();
+    if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
+        ESP_LOGW(TAG, "SD card unavailable: %s", esp_err_to_name(err));
+    }
+#endif
+
+    if (config_is_provisioned()) {
+        station_mode(&s);
+    } else {
+        provisioning_mode();
+    }
+
+#if CONFIG_FW_OLED_ENABLE
+    if (oled_start() != ESP_OK) {
+        ESP_LOGI(TAG, "no OLED display");
+    }
+#endif
+    ESP_LOGI(TAG, "free heap: internal %u (min %u), PSRAM %u",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}

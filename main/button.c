@@ -1,0 +1,95 @@
+/* Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+#include "button.h"
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "driver/gpio.h"
+#include "esp_check.h"
+#include "esp_log.h"
+#include "esp_system.h"
+
+#include "board.h"
+#include "config.h"
+#include "leds.h"
+#include "sd_card.h"
+#include "status_led.h"
+
+static const char *TAG = "button";
+
+#define POLL_MS       10
+#define DEBOUNCE_MS   30
+#define SHORT_MAX_MS  1000
+#define RESET_HOLD_MS 5000
+
+static bool pressed(void)
+{
+    return gpio_get_level(BOARD_BUTTON_GPIO) == 0;
+}
+
+static bool flip_demo(fw_settings_t *s, void *arg)
+{
+    (void)arg;
+    s->demo = !s->demo;
+    return true;
+}
+
+static void toggle_demo(void)
+{
+    fw_settings_t s;
+    config_update(flip_demo, NULL, &s);
+    leds_set_effect((effect_t)s.effect, s.speed);
+    leds_set_demo(s.demo);
+    ESP_LOGI(TAG, "demo mode %s", s.demo ? "on" : "off");
+}
+
+static void button_task(void *arg)
+{
+    (void)arg;
+    bool stable = pressed(), candidate = stable;
+    TickType_t candidate_since = xTaskGetTickCount(), pressed_since = 0;
+    /* A button held through boot does nothing until it is released. */
+    bool armed = !stable;
+
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        bool now = pressed();
+        TickType_t tick = xTaskGetTickCount();
+        if (now != candidate) {
+            candidate = now;
+            candidate_since = tick;
+        } else if (candidate != stable && tick - candidate_since >= pdMS_TO_TICKS(DEBOUNCE_MS)) {
+            stable = candidate;
+            if (stable) {
+                pressed_since = tick;
+            } else if (armed) {
+                uint32_t held = (tick - pressed_since) * portTICK_PERIOD_MS;
+                if (held >= RESET_HOLD_MS) {
+                    ESP_LOGW(TAG, "factory reset");
+                    sd_card_unmount();
+                    config_factory_reset();
+                    esp_restart();
+                } else if (held < SHORT_MAX_MS) {
+                    toggle_demo();
+                }
+            } else {
+                armed = true;
+            }
+        }
+        status_led_set_reset_pending(armed && stable &&
+                                     (tick - pressed_since) * portTICK_PERIOD_MS >= RESET_HOLD_MS);
+    }
+}
+
+esp_err_t button_start(void)
+{
+    const gpio_config_t c = {
+        .pin_bit_mask = 1ULL << BOARD_BUTTON_GPIO,
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+    };
+    ESP_RETURN_ON_ERROR(gpio_config(&c), TAG, "GPIO");
+    ESP_RETURN_ON_FALSE(xTaskCreate(button_task, "button", 4096, NULL, 5, NULL) == pdPASS,
+                        ESP_ERR_NO_MEM, TAG, "task");
+    return ESP_OK;
+}

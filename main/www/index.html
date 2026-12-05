@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShieldLED S3</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+  main { max-width: 34rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.3rem; margin-bottom: .2rem; }
+  h2 { font-size: 1rem; color: #bbb; border-bottom: 1px solid #333; padding-bottom: .3rem; margin-top: 1.6rem; }
+  label { display: block; margin: .7rem 0 .2rem; font-size: .9rem; color: #bbb; }
+  input, select, button { box-sizing: border-box; padding: .5rem; font-size: 1rem; border-radius: .4rem;
+    border: 1px solid #444; background: #222; color: #eee; }
+  input[type=text], input[type=password], input[type=number], select { width: 100%; }
+  input[type=range] { width: 100%; }
+  button { background: #2a6; border: 0; font-weight: 600; margin: .6rem .3rem 0 0; cursor: pointer; }
+  button.secondary { background: #333; } button.danger { background: #a33; }
+  .effects { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .4rem; }
+  .effects button { margin: 0; background: #333; } .effects button.on { background: #2a6; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  td { padding: .2rem 0; } td:first-child { color: #999; width: 45%; }
+  .hint { font-size: .8rem; color: #888; } .err { color: #f66; } .ok { color: #6f6; }
+  #msg { min-height: 1.2rem; margin-top: .5rem; }
+  .hidden { display: none; }
+  .switch { display: flex; align-items: center; gap: .6rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">ShieldLED S3</h1>
+  <div class="hint" id="sub"></div>
+
+  <h2>Status</h2>
+  <table id="status"></table>
+
+  <section id="login">
+    <h2>Log in</h2>
+    <form id="loginf">
+      <label for="pw">Admin password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <button type="submit">Log in</button>
+    </form>
+  </section>
+
+  <section id="admin" class="hidden">
+    <h2>Demo mode</h2>
+    <label class="switch"><input type="checkbox" id="demo"> Demo mode on (also the board button)</label>
+    <div class="effects" id="effects"></div>
+    <label for="speed">Speed <span id="speedv"></span> %</label>
+    <input type="range" id="speed" min="20" max="200">
+
+    <h2>Settings</h2>
+    <label for="bright">Brightness <span id="brightv"></span></label>
+    <input type="range" id="bright" min="0" max="255">
+    <label for="ltype">LED type</label>
+    <select id="ltype">
+      <option value="rgb">RGB (WS2812B), up to 1024 per output</option>
+      <option value="rgbw">RGBW (SK6812), up to 768 per output</option>
+    </select>
+    <label for="leds">LEDs per output (1-<span id="maxleds">1024</span>)</label>
+    <input type="number" id="leds" min="1" max="1024">
+    <label for="label">Label</label>
+    <input type="text" id="label" maxlength="63">
+    <label for="port">ShieldNet UDP port (needs a restart)</label>
+    <input type="number" id="port" min="1" max="65535">
+    <button id="save">Save settings</button>
+
+    <h2>SD card</h2>
+    <table id="files"></table>
+    <input type="file" id="upfile"> <button id="upload" class="secondary">Upload</button>
+
+    <h2>Device</h2>
+    <label for="ssid">Wi-Fi network</label>
+    <input type="text" id="ssid" maxlength="32">
+    <label for="wpass">Wi-Fi password</label>
+    <input type="password" id="wpass" maxlength="64" autocomplete="new-password">
+    <button id="wifi" class="secondary">Change Wi-Fi and restart</button>
+
+    <label for="curpw">Current admin password</label>
+    <input type="password" id="curpw" autocomplete="current-password">
+    <label for="newpw">New admin password</label>
+    <input type="password" id="newpw" autocomplete="new-password">
+    <button id="chpw" class="secondary">Change password</button>
+
+    <div>
+      <button id="reboot" class="secondary">Restart</button>
+      <button id="logout" class="secondary">Log out</button>
+      <button id="reset" class="danger">Factory reset</button>
+    </div>
+  </section>
+  <div id="msg"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let token = sessionStorage.getItem('token');
+
+function msg(text, ok) { $('msg').textContent = text; $('msg').className = ok ? 'ok' : 'err'; }
+
+async function api(method, path, body, raw) {
+  const opts = { method, headers: {} };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (raw !== undefined) { opts.body = raw; }
+  else if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  if (r.status === 401 && path !== '/api/login') { setToken(null); throw new Error('Session expired, log in again'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+function setToken(t) {
+  token = t;
+  if (t) sessionStorage.setItem('token', t); else sessionStorage.removeItem('token');
+  $('login').classList.toggle('hidden', !!t);
+  $('admin').classList.toggle('hidden', !t);
+  if (t) loadAdmin();
+}
+
+function row(k, v) { return '<tr><td>' + k + '</td><td>' + String(v).replace(/</g, '&lt;') + '</td></tr>'; }
+
+async function refresh() {
+  try {
+    const s = await api('GET', '/api/status');
+    const n = s.shieldnet;
+    $('status').innerHTML =
+      row('Wi-Fi', s.state + ' ' + s.ssid + (s.rssi ? ' (' + s.rssi + ' dBm)' : '')) +
+      row('Address', s.ip + ':' + n.port) +
+      row('ShieldNet client', n.client ? 'connected' : 'none') +
+      row('Frames / dropped', n.frames + ' / ' + n.dropped) +
+      row('LEDs', s.leds.outputs + ' x ' + s.leds.leds + ' ' + s.leds.led_type.toUpperCase() +
+          ', brightness ' + s.leds.brightness +
+          (s.leds.output_enabled ? '' : ', output disabled')) +
+      row('Demo', s.demo.on ? s.demo.name + ' at ' + s.demo.speed + ' %' : 'off') +
+      row('SD card', s.sd.mounted ? 'mounted' : 'none') +
+      row('Uptime', Math.floor(s.uptime_s / 60) + ' min') +
+      row('Free RAM', 'internal ' + Math.round(s.free_internal / 1024) + ' KiB (min ' +
+          Math.round(s.min_free_internal / 1024) + '), PSRAM ' + Math.round(s.free_psram / 1024) + ' KiB');
+    if (!$('admin').classList.contains('hidden')) {
+      $('demo').checked = s.demo.on;
+      document.querySelectorAll('.effects button').forEach(b => b.classList.toggle('on', +b.dataset.id === s.demo.effect));
+    }
+  } catch (e) { /* keep the last status */ }
+}
+
+async function loadAdmin() {
+  try {
+    const [c, d, e] = await Promise.all([api('GET', '/api/config'), api('GET', '/api/demo'), api('GET', '/api/effects')]);
+    $('bright').value = c.brightness; $('brightv').textContent = c.brightness;
+    $('leds').value = c.leds; $('label').value = c.label; $('port').value = c.port;
+    $('ltype').value = c.led_type; setMax();
+    $('demo').checked = d.on; $('speed').value = d.speed; $('speedv').textContent = d.speed;
+    $('effects').innerHTML = '';
+    e.effects.forEach(x => {
+      const b = document.createElement('button');
+      b.textContent = x.name; b.dataset.id = x.id; b.classList.toggle('on', x.id === d.effect);
+      b.onclick = () => setDemo({ effect: x.id, on: true });
+      $('effects').appendChild(b);
+    });
+    loadFiles();
+  } catch (e) { msg(e.message); }
+}
+
+async function setDemo(body) {
+  try {
+    const d = await api('PUT', '/api/demo', body);
+    $('demo').checked = d.on;
+    document.querySelectorAll('.effects button').forEach(b => b.classList.toggle('on', +b.dataset.id === d.effect));
+    refresh();
+  } catch (e) { msg(e.message); }
+}
+
+async function loadFiles() {
+  try {
+    const r = await api('GET', '/api/sd');
+    $('files').innerHTML = '';
+    r.files.filter(f => !f.dir).forEach(f => {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.textContent = f.name;
+      const b = document.createElement('td');
+      b.innerHTML = f.size + ' B ';
+      const dl = document.createElement('button'); dl.className = 'secondary'; dl.textContent = 'Get';
+      dl.onclick = () => download(f.name);
+      const rm = document.createElement('button'); rm.className = 'secondary'; rm.textContent = 'Delete';
+      rm.onclick = async () => { if (confirm('Delete ' + f.name + '?')) { await api('DELETE', '/api/sd/' + f.name).catch(e => msg(e.message)); loadFiles(); } };
+      b.appendChild(dl); b.appendChild(rm); tr.appendChild(a); tr.appendChild(b);
+      $('files').appendChild(tr);
+    });
+    if (r.free !== undefined) $('files').insertAdjacentHTML('beforeend', row('Free', Math.round(r.free / 1048576) + ' MiB'));
+  } catch (e) { $('files').innerHTML = row('Card', e.message); }
+}
+
+async function download(name) {
+  const r = await fetch('/api/sd/' + name, { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) { msg('Download failed'); return; }
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+$('loginf').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    const r = await api('POST', '/api/login', { password: $('pw').value });
+    $('pw').value = ''; msg('', true); setToken(r.token);
+  } catch (e) { msg(e.message); }
+};
+$('demo').onchange = () => setDemo({ on: $('demo').checked });
+$('speed').oninput = () => $('speedv').textContent = $('speed').value;
+$('speed').onchange = () => setDemo({ speed: +$('speed').value });
+$('bright').oninput = () => $('brightv').textContent = $('bright').value;
+function setMax() {
+  const max = $('ltype').value === 'rgbw' ? 768 : 1024;
+  $('maxleds').textContent = max; $('leds').max = max;
+  if (+$('leds').value > max) $('leds').value = max;
+}
+$('ltype').onchange = setMax;
+$('save').onclick = async () => {
+  try {
+    const r = await api('PUT', '/api/config', { brightness: +$('bright').value, led_type: $('ltype').value,
+      leds: +$('leds').value, label: $('label').value, port: +$('port').value });
+    msg(r.restart_required ? 'Saved; restart to use the new port.' : 'Saved.', true); refresh();
+  } catch (e) { msg(e.message); }
+};
+$('upload').onclick = async () => {
+  const f = $('upfile').files[0];
+  if (!f) return;
+  try { await api('PUT', '/api/sd/' + encodeURIComponent(f.name), undefined, f); msg('Uploaded.', true); loadFiles(); }
+  catch (e) { msg(e.message); }
+};
+$('wifi').onclick = async () => {
+  if (!confirm('Change Wi-Fi and restart? With wrong credentials the device stays offline until a factory reset.')) return;
+  try { await api('PUT', '/api/wifi', { ssid: $('ssid').value, password: $('wpass').value }); msg('Restarting…', true); }
+  catch (e) { msg(e.message); }
+};
+$('chpw').onclick = async () => {
+  try { await api('PUT', '/api/password', { current: $('curpw').value, new: $('newpw').value });
+        $('curpw').value = $('newpw').value = ''; setToken(null); msg('Password changed; log in again.', true); }
+  catch (e) { msg(e.message); }
+};
+$('reboot').onclick = async () => { try { await api('POST', '/api/reboot'); msg('Restarting…', true); } catch (e) { msg(e.message); } };
+$('logout').onclick = async () => { await api('POST', '/api/logout').catch(() => {}); setToken(null); };
+$('reset').onclick = async () => {
+  if (!confirm('Erase all settings and the ShieldNet key, and return to setup mode?')) return;
+  try { await api('POST', '/api/factory-reset'); msg('Erased; the device restarts in setup mode.', true); }
+  catch (e) { msg(e.message); }
+};
+
+api('GET', '/api/info').then(i => {
+  $('title').textContent = i.label;
+  $('sub').textContent = i.hostname + ' · ' + i.device_id + ' · firmware ' + i.firmware;
+}).catch(() => {});
+setToken(token);
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

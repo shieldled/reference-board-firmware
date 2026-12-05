@@ -1,0 +1,208 @@
+/* Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+#include "http_util.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "esp_log.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "sodium.h"
+
+#include "auth.h"
+#include "sd_card.h"
+
+static const char *TAG = "http";
+
+/* A body that stalls longer than this many receive timeouts is abandoned, so
+ * one slow client cannot hold the single httpd task. */
+#define RECV_TIMEOUTS_MAX 2
+
+static volatile bool s_reboot_pending;
+
+static const char *status_line(int status)
+{
+    switch (status) {
+    case 200: return "200 OK";
+    case 202: return "202 Accepted";
+    case 400: return "400 Bad Request";
+    case 401: return "401 Unauthorized";
+    case 403: return "403 Forbidden";
+    case 404: return "404 Not Found";
+    case 409: return "409 Conflict";
+    case 413: return "413 Payload Too Large";
+    case 415: return "415 Unsupported Media Type";
+    case 429: return "429 Too Many Requests";
+    case 503: return "503 Service Unavailable";
+    default:  return "500 Internal Server Error";
+    }
+}
+
+void http_common_headers(httpd_req_t *req)
+{
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+    httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
+}
+
+esp_err_t http_send_json(httpd_req_t *req, int status, cJSON *obj)
+{
+    char *text = obj != NULL ? cJSON_PrintUnformatted(obj) : NULL;
+    cJSON_Delete(obj);
+    if (text == NULL) {
+        httpd_resp_set_status(req, status_line(500));
+        return httpd_resp_sendstr(req, "{\"error\":\"no memory\"}");
+    }
+    httpd_resp_set_status(req, status_line(status));
+    httpd_resp_set_type(req, "application/json");
+    http_common_headers(req);
+    esp_err_t err = httpd_resp_sendstr(req, text);
+    cJSON_free(text);
+    return err;
+}
+
+esp_err_t http_send_ok(httpd_req_t *req)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "ok", true);
+    return http_send_json(req, 200, o);
+}
+
+esp_err_t http_send_error(httpd_req_t *req, int status, const char *msg)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "error", msg);
+    return http_send_json(req, status, o);
+}
+
+int http_recv(httpd_req_t *req, char *buf, size_t len)
+{
+    int timeouts = 0;
+    for (;;) {
+        int r = httpd_req_recv(req, buf, len);
+        if (r != HTTPD_SOCK_ERR_TIMEOUT || ++timeouts > RECV_TIMEOUTS_MAX) {
+            return r;
+        }
+    }
+}
+
+bool http_reboot_pending(httpd_req_t *req)
+{
+    if (s_reboot_pending) {
+        http_send_error(req, 503, "restarting");
+    }
+    return s_reboot_pending;
+}
+
+cJSON *http_read_json(httpd_req_t *req, size_t max)
+{
+    if (http_reboot_pending(req)) {
+        return NULL;
+    }
+    /* Only application/json: a cross-site page cannot send that without a
+     * CORS preflight, which this server never answers. */
+    char type[32];
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type)) != ESP_OK ||
+        strncasecmp(type, "application/json", 16) != 0) {
+        http_send_error(req, 415, "Content-Type must be application/json");
+        return NULL;
+    }
+    if (req->content_len == 0 || req->content_len > max) {
+        http_send_error(req, req->content_len == 0 ? 400 : 413, "body missing or too large");
+        return NULL;
+    }
+    size_t len = req->content_len;
+    char *buf = malloc(len + 1);
+    if (buf == NULL) {
+        http_send_error(req, 500, "no memory");
+        return NULL;
+    }
+    size_t got = 0;
+    while (got < len) {
+        int r = http_recv(req, buf + got, len - got);
+        if (r <= 0) {
+            sodium_memzero(buf, len + 1);
+            free(buf);
+            return NULL; /* connection gone: nothing to answer */
+        }
+        got += (size_t)r;
+    }
+    buf[len] = '\0';
+    /* An escaped NUL would end a parsed string early, and http_json_wipe would
+     * leave the bytes after it in freed heap. No field needs one. */
+    cJSON *obj = strstr(buf, "\\u0000") == NULL ? cJSON_ParseWithLength(buf, len) : NULL;
+    sodium_memzero(buf, len + 1);
+    free(buf);
+    if (!cJSON_IsObject(obj)) {
+        cJSON_Delete(obj);
+        http_send_error(req, 400, "expected a JSON object");
+        return NULL;
+    }
+    return obj;
+}
+
+void http_json_wipe(cJSON *obj, const char *key)
+{
+    /* Every member with that name: a duplicated key leaves a second copy. */
+    for (cJSON *item = obj != NULL ? obj->child : NULL; item != NULL; item = item->next) {
+        if (item->string != NULL && strcmp(item->string, key) == 0 && cJSON_IsString(item) &&
+            item->valuestring != NULL) {
+            sodium_memzero(item->valuestring, strlen(item->valuestring));
+        }
+    }
+}
+
+const char *http_json_str(const cJSON *obj, const char *key)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(obj, key);
+    return cJSON_IsString(item) ? item->valuestring : NULL;
+}
+
+bool http_bearer(httpd_req_t *req, char *token, size_t cap)
+{
+    char hdr[16 + AUTH_TOKEN_HEX_LEN + 8];
+    if (httpd_req_get_hdr_value_str(req, "Authorization", hdr, sizeof(hdr)) != ESP_OK ||
+        strncmp(hdr, "Bearer ", 7) != 0) {
+        return false;
+    }
+    strlcpy(token, hdr + 7, cap);
+    return true;
+}
+
+bool http_require_auth(httpd_req_t *req)
+{
+    char token[AUTH_TOKEN_HEX_LEN + 1];
+    if (http_reboot_pending(req)) {
+        return false;
+    }
+    if (http_bearer(req, token, sizeof(token)) && auth_check(token)) {
+        return true;
+    }
+    httpd_resp_set_hdr(req, "WWW-Authenticate", "Bearer");
+    http_send_error(req, 401, "login required");
+    return false;
+}
+
+static void reboot_cb(void *arg)
+{
+    (void)arg;
+    sd_card_unmount();
+    esp_restart();
+}
+
+void http_schedule_reboot(int ms)
+{
+    static esp_timer_handle_t t;
+    if (t == NULL) {
+        const esp_timer_create_args_t args = { .callback = reboot_cb, .name = "reboot" };
+        if (esp_timer_create(&args, &t) != ESP_OK) {
+            esp_restart();
+        }
+    }
+    s_reboot_pending = true;
+    ESP_LOGW(TAG, "restarting in %d ms", ms);
+    esp_timer_stop(t);
+    esp_timer_start_once(t, (uint64_t)ms * 1000);
+}

@@ -1,0 +1,709 @@
+/* Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+#include "http_api.h"
+
+#include <ctype.h>
+#include <dirent.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "esp_app_desc.h"
+#include "esp_check.h"
+#include "esp_heap_caps.h"
+#include "esp_idf_version.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "sdkconfig.h"
+#include "sodium.h"
+
+#include "shieldnet/sn_kdf.h"
+
+#include "auth.h"
+#include "board.h"
+#include "config.h"
+#include "http_util.h"
+#include "leds.h"
+#include "net.h"
+#include "sd_card.h"
+#include "sn_server.h"
+
+static const char *TAG = "api";
+
+extern const char index_html_start[] asm("_binary_index_html_start");
+extern const char index_html_end[] asm("_binary_index_html_end");
+
+/* ---- open endpoints ---------------------------------------------------- */
+
+static esp_err_t h_root(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    http_common_headers(req);
+    httpd_resp_set_hdr(req, "Content-Security-Policy",
+                       "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                       "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    return httpd_resp_send(req, index_html_start, index_html_end - index_html_start);
+}
+
+static esp_err_t h_info(httpd_req_t *req)
+{
+    sn_server_info_t sn;
+    sn_server_get_info(&sn);
+    fw_settings_t s;
+    config_get(&s);
+    char service[32];
+    snprintf(service, sizeof(service), "%s.%s", SN_SERVER_MDNS_SERVICE, SN_SERVER_MDNS_PROTO);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "firmware", esp_app_get_description()->version);
+    cJSON_AddStringToObject(o, "idf", esp_get_idf_version());
+    cJSON_AddStringToObject(o, "device_id", sn.device_id);
+    cJSON_AddStringToObject(o, "hostname", net_hostname());
+    cJSON_AddStringToObject(o, "label", s.label);
+    cJSON_AddStringToObject(o, "mdns_service", service);
+    cJSON_AddStringToObject(o, "mdns_instance", sn.instance);
+    cJSON_AddNumberToObject(o, "port", sn.port);
+    cJSON_AddStringToObject(o, "caps", sn.caps);
+    cJSON_AddNumberToObject(o, "envelope", sn.envelope);
+    cJSON_AddNumberToObject(o, "outputs", BOARD_STRIP_COUNT);
+    cJSON *max = cJSON_AddObjectToObject(o, "max_leds");
+    cJSON_AddNumberToObject(max, "rgb", BOARD_MAX_LEDS_RGB);
+    cJSON_AddNumberToObject(max, "rgbw", BOARD_MAX_LEDS_RGBW);
+    return http_send_json(req, 200, o);
+}
+
+static esp_err_t h_status(httpd_req_t *req)
+{
+    sn_server_info_t sn;
+    sn_server_get_info(&sn);
+    leds_state_t l;
+    leds_get_state(&l);
+    esp_netif_ip_info_t ip;
+    char ipstr[16] = "";
+    if (net_get_ip(&ip)) {
+        snprintf(ipstr, sizeof(ipstr), IPSTR, IP2STR(&ip.ip));
+    }
+
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "state", net_state_name(net_get_state()));
+    cJSON_AddStringToObject(o, "ssid", net_ssid());
+    cJSON_AddStringToObject(o, "ip", ipstr);
+    cJSON_AddNumberToObject(o, "rssi", net_get_rssi());
+    cJSON_AddNumberToObject(o, "uptime_s", (double)(esp_timer_get_time() / 1000000));
+    cJSON_AddNumberToObject(o, "free_heap", heap_caps_get_free_size(MALLOC_CAP_DEFAULT));
+    cJSON_AddNumberToObject(o, "free_internal", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    cJSON_AddNumberToObject(o, "min_free_internal", heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+    cJSON_AddNumberToObject(o, "free_psram", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+
+    cJSON *n = cJSON_AddObjectToObject(o, "shieldnet");
+    cJSON_AddBoolToObject(n, "running", sn.running);
+    cJSON_AddBoolToObject(n, "listening", sn.listening);
+    cJSON_AddBoolToObject(n, "client", sn.client);
+    cJSON_AddNumberToObject(n, "sessions", sn.sessions);
+    cJSON_AddNumberToObject(n, "frames", (double)sn.frames);
+    cJSON_AddNumberToObject(n, "commands", (double)sn.commands);
+    cJSON_AddNumberToObject(n, "dropped", (double)sn.dropped);
+    cJSON_AddNumberToObject(n, "target_fps", sn.target_fps);
+    cJSON_AddNumberToObject(n, "port", sn.port);
+
+    cJSON *lo = cJSON_AddObjectToObject(o, "leds");
+    cJSON_AddNumberToObject(lo, "outputs", BOARD_STRIP_COUNT);
+    cJSON_AddStringToObject(lo, "led_type", l.rgbw ? "rgbw" : "rgb");
+    cJSON_AddNumberToObject(lo, "leds", l.leds);
+    cJSON_AddNumberToObject(lo, "refreshes", (double)l.refreshes);
+    cJSON_AddNumberToObject(lo, "brightness", l.brightness);
+    cJSON_AddBoolToObject(lo, "output_enabled", l.output_enabled);
+    cJSON_AddNumberToObject(lo, "refresh_errors", l.refresh_errors);
+
+    cJSON *d = cJSON_AddObjectToObject(o, "demo");
+    cJSON_AddBoolToObject(d, "on", l.demo);
+    cJSON_AddNumberToObject(d, "effect", l.effect);
+    cJSON_AddStringToObject(d, "name", effects_name(l.effect));
+    cJSON_AddNumberToObject(d, "speed", l.speed);
+
+    cJSON *sd = cJSON_AddObjectToObject(o, "sd");
+    cJSON_AddBoolToObject(sd, "mounted", sd_card_is_mounted());
+    return http_send_json(req, 200, o);
+}
+
+static esp_err_t h_effects(httpd_req_t *req)
+{
+    cJSON *arr = cJSON_CreateArray();
+    for (int i = 0; i < EFFECT_COUNT; i++) {
+        cJSON *e = cJSON_CreateObject();
+        cJSON_AddNumberToObject(e, "id", i);
+        cJSON_AddStringToObject(e, "name", effects_name((effect_t)i));
+        cJSON_AddItemToArray(arr, e);
+    }
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddItemToObject(o, "effects", arr);
+    cJSON_AddNumberToObject(o, "speed_min", EFFECT_SPEED_MIN);
+    cJSON_AddNumberToObject(o, "speed_max", EFFECT_SPEED_MAX);
+    return http_send_json(req, 200, o);
+}
+
+/* POST /api/login {"password"} -> {"token","expires_in"} */
+static esp_err_t h_login(httpd_req_t *req)
+{
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return ESP_OK;
+    }
+    char token[AUTH_TOKEN_HEX_LEN + 1];
+    auth_result_t r = auth_login(http_json_str(body, "password"), token, sizeof(token));
+    http_json_wipe(body, "password");
+    cJSON_Delete(body);
+    if (r == AUTH_THROTTLED) {
+        char after[12];
+        snprintf(after, sizeof(after), "%d", auth_retry_after());
+        httpd_resp_set_hdr(req, "Retry-After", after);
+        return http_send_error(req, 429, "too many attempts, try later");
+    }
+    if (r != AUTH_OK) {
+        ESP_LOGW(TAG, "failed login");
+        return http_send_error(req, 401, "wrong password");
+    }
+    /* Formatted on the stack, not through cJSON, so no heap copy of the token
+     * is left behind. */
+    char out[AUTH_TOKEN_HEX_LEN + 48];
+    snprintf(out, sizeof(out), "{\"token\":\"%s\",\"expires_in\":%d}", token, AUTH_TOKEN_TTL_S);
+    sodium_memzero(token, sizeof(token));
+    httpd_resp_set_type(req, "application/json");
+    http_common_headers(req);
+    esp_err_t err = httpd_resp_sendstr(req, out);
+    sodium_memzero(out, sizeof(out));
+    return err;
+}
+
+/* ---- authenticated endpoints ------------------------------------------- */
+
+static esp_err_t h_logout(httpd_req_t *req)
+{
+    char token[AUTH_TOKEN_HEX_LEN + 1];
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    if (http_bearer(req, token, sizeof(token))) {
+        auth_logout(token);
+    }
+    return http_send_ok(req);
+}
+
+static cJSON *config_json(const fw_settings_t *s)
+{
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "label", s->label);
+    cJSON_AddStringToObject(o, "led_type", s->rgbw ? "rgbw" : "rgb");
+    cJSON_AddNumberToObject(o, "leds", s->leds);
+    cJSON_AddNumberToObject(o, "max_leds", config_max_leds(s->rgbw));
+    cJSON_AddNumberToObject(o, "brightness", s->brightness);
+    cJSON_AddNumberToObject(o, "port", s->sn_port);
+    return o;
+}
+
+static esp_err_t h_config_get(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    fw_settings_t s;
+    config_get(&s);
+    return http_send_json(req, 200, config_json(&s));
+}
+
+/* Reads an optional integer member in [lo, hi]; false only when present and
+ * invalid. */
+static bool opt_int(const cJSON *body, const char *key, int lo, int hi, int *out, bool *present)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(body, key);
+    *present = item != NULL;
+    if (item == NULL) {
+        return true;
+    }
+    /* Range first: converting an out-of-range double to int is undefined. */
+    if (!cJSON_IsNumber(item) || !(item->valuedouble >= lo && item->valuedouble <= hi) ||
+        item->valuedouble != (double)(int)item->valuedouble) {
+        return false;
+    }
+    *out = (int)item->valuedouble;
+    return true;
+}
+
+/* PUT /api/config {"label","led_type","leds","brightness","port"}, every member
+ * optional. A new LED type without "leds" clamps the count to the type's
+ * maximum; an explicit count above it is refused. */
+typedef struct {
+    const cJSON *body;
+    const char *problem;
+    bool geometry_changed;
+    bool port_changed;
+} config_req_t;
+
+static bool apply_config(fw_settings_t *s, void *arg)
+{
+    config_req_t *r = arg;
+    int leds = s->leds, bright = s->brightness, port = s->sn_port;
+    bool has_leds, has_bright, has_port;
+    bool rgbw = s->rgbw;
+    const cJSON *label = cJSON_GetObjectItemCaseSensitive(r->body, "label");
+    const cJSON *type = cJSON_GetObjectItemCaseSensitive(r->body, "led_type");
+    if (type != NULL) {
+        if (cJSON_IsString(type) && strcmp(type->valuestring, "rgb") == 0) {
+            rgbw = false;
+        } else if (cJSON_IsString(type) && strcmp(type->valuestring, "rgbw") == 0) {
+            rgbw = true;
+        } else {
+            r->problem = "led_type: \"rgb\" or \"rgbw\"";
+            return false;
+        }
+    }
+    const int max = config_max_leds(rgbw);
+    if (!opt_int(r->body, "leds", 1, max, &leds, &has_leds)) {
+        r->problem = rgbw ? "leds: 1-768 for rgbw" : "leds: 1-1024 for rgb";
+        return false;
+    }
+    if (!has_leds && leds > max) {
+        leds = max;
+    }
+    if (!opt_int(r->body, "brightness", 0, 255, &bright, &has_bright)) {
+        r->problem = "brightness: 0-255";
+        return false;
+    }
+    if (!opt_int(r->body, "port", 1, 65535, &port, &has_port)) {
+        r->problem = "port: 1-65535";
+        return false;
+    }
+    if (label != NULL && (!cJSON_IsString(label) || label->valuestring[0] == '\0' ||
+                          strlen(label->valuestring) > CFG_LABEL_MAX)) {
+        r->problem = "label: 1-63 bytes";
+        return false;
+    }
+    if (label != NULL) {
+        strlcpy(s->label, label->valuestring, sizeof(s->label));
+    }
+    r->geometry_changed = rgbw != s->rgbw || leds != s->leds;
+    r->port_changed = port != s->sn_port;
+    s->rgbw = rgbw;
+    s->leds = (uint16_t)leds;
+    s->brightness = (uint8_t)bright;
+    s->sn_port = (uint16_t)port;
+    return true;
+}
+
+static esp_err_t h_config_put(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    cJSON *body = http_read_json(req, 1024);
+    if (body == NULL) {
+        return ESP_OK;
+    }
+    config_req_t r = { .body = body };
+    fw_settings_t s;
+    esp_err_t err = config_update(apply_config, &r, &s);
+    cJSON_Delete(body);
+    if (err == ESP_ERR_INVALID_ARG) {
+        return http_send_error(req, 400, r.problem);
+    }
+    if (err != ESP_OK) {
+        return http_send_error(req, 500, "saving failed");
+    }
+    leds_set_layout(s.rgbw, s.leds);
+    leds_set_brightness(s.brightness);
+    sn_server_set_label(s.label);
+    if (r.geometry_changed) {
+        /* The controller's DEVICE_INFO no longer describes the strips. */
+        sn_server_end_session();
+    }
+    cJSON *o = config_json(&s);
+    cJSON_AddBoolToObject(o, "restart_required", r.port_changed);
+    return http_send_json(req, 200, o);
+}
+
+static cJSON *demo_json(void)
+{
+    leds_state_t l;
+    leds_get_state(&l);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "on", l.demo);
+    cJSON_AddNumberToObject(o, "effect", l.effect);
+    cJSON_AddStringToObject(o, "name", effects_name(l.effect));
+    cJSON_AddNumberToObject(o, "speed", l.speed);
+    return o;
+}
+
+static esp_err_t h_demo_get(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    return http_send_json(req, 200, demo_json());
+}
+
+/* PUT /api/demo {"on","effect","speed"}, every member optional. */
+static bool apply_demo(fw_settings_t *s, void *arg)
+{
+    const cJSON *body = arg;
+    int effect = s->effect, speed = s->speed;
+    bool has_effect, has_speed;
+    const cJSON *on = cJSON_GetObjectItemCaseSensitive(body, "on");
+    if (!opt_int(body, "effect", 0, EFFECT_COUNT - 1, &effect, &has_effect) ||
+        !opt_int(body, "speed", EFFECT_SPEED_MIN, EFFECT_SPEED_MAX, &speed, &has_speed) ||
+        (on != NULL && !cJSON_IsBool(on))) {
+        return false;
+    }
+    if (on != NULL) {
+        s->demo = cJSON_IsTrue(on);
+    }
+    s->effect = (uint8_t)effect;
+    s->speed = (uint8_t)speed;
+    return true;
+}
+
+static esp_err_t h_demo_put(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return ESP_OK;
+    }
+    fw_settings_t s;
+    esp_err_t err = config_update(apply_demo, body, &s);
+    cJSON_Delete(body);
+    if (err == ESP_ERR_INVALID_ARG) {
+        return http_send_error(req, 400, "on: boolean, effect: 0-9, speed: 20-200");
+    }
+    if (err != ESP_OK) {
+        return http_send_error(req, 500, "saving failed");
+    }
+    leds_set_effect((effect_t)s.effect, s.speed);
+    leds_set_demo(s.demo);
+    return http_send_json(req, 200, demo_json());
+}
+
+/* PUT /api/wifi {"ssid","password"}: stored, then restart. */
+static esp_err_t h_wifi(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return ESP_OK;
+    }
+    const char *ssid = http_json_str(body, "ssid");
+    const char *pass = http_json_str(body, "password");
+    esp_err_t err = config_set_wifi(ssid, pass != NULL ? pass : "");
+    http_json_wipe(body, "password");
+    cJSON_Delete(body);
+    if (err != ESP_OK) {
+        return http_send_error(req, 400, "ssid: 1-32 characters, password: empty or 8-64 characters");
+    }
+    http_schedule_reboot(1000);
+    return http_send_ok(req);
+}
+
+/* PUT /api/psk {"psk":"<64 hex>"}: a new k_dev, then restart. */
+static esp_err_t h_psk(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+#if !CONFIG_FW_API_ALLOW_PSK_CHANGE
+    return http_send_error(req, 403, "PSK changes over HTTP are disabled; factory reset instead");
+#else
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return ESP_OK;
+    }
+    const char *hex = http_json_str(body, "psk");
+    uint8_t psk[32], k_dev[32], device_id[8];
+    size_t len = 0;
+    config_device_id(device_id);
+    int rc = hex != NULL && strlen(hex) == 64
+                 ? sodium_hex2bin(psk, sizeof(psk), hex, 64, NULL, &len, NULL)
+                 : -1;
+    http_json_wipe(body, "psk");
+    cJSON_Delete(body);
+    if (rc != 0 || len != sizeof(psk) || sn_provision_kdev(psk, device_id, k_dev) != 0) {
+        sodium_memzero(psk, sizeof(psk));
+        return http_send_error(req, 400, "psk: 64 hexadecimal digits");
+    }
+    esp_err_t err = config_set_kdev(k_dev, device_id);
+    sodium_memzero(k_dev, sizeof(k_dev));
+    if (err != ESP_OK) {
+        return http_send_error(req, 500, "saving failed");
+    }
+    ESP_LOGW(TAG, "ShieldNet key changed; restarting");
+    http_schedule_reboot(1000);
+    return http_send_ok(req);
+#endif
+}
+
+/* PUT /api/password {"current","new"}: every session is logged out. */
+static esp_err_t h_password(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return ESP_OK;
+    }
+    const char *cur = http_json_str(body, "current");
+    const char *new_pw = http_json_str(body, "new");
+    int status = 200;
+    const char *msg = NULL;
+    /* Throttled like /api/login: a stolen token is no password oracle. */
+    auth_result_t ar = auth_verify(cur);
+    if (ar == AUTH_THROTTLED) {
+        status = 429;
+        msg = "too many attempts, try later";
+    } else if (ar != AUTH_OK) {
+        status = 403;
+        msg = "current password is wrong";
+    } else if (config_set_password(new_pw) != ESP_OK) {
+        status = 400;
+        msg = "new: 8-128 characters";
+    }
+    http_json_wipe(body, "current");
+    http_json_wipe(body, "new");
+    cJSON_Delete(body);
+    if (msg != NULL) {
+        return http_send_error(req, status, msg);
+    }
+    auth_logout_all();
+    return http_send_ok(req);
+}
+
+static esp_err_t h_reboot(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    http_schedule_reboot(1000);
+    return http_send_ok(req);
+}
+
+static esp_err_t h_factory_reset(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return ESP_OK;
+    }
+    if (config_factory_reset() != ESP_OK) {
+        return http_send_error(req, 500, "erase failed");
+    }
+    http_schedule_reboot(1000);
+    return http_send_ok(req);
+}
+
+/* ---- SD card files ----------------------------------------------------- */
+
+#define SD_PREFIX   "/api/sd/"
+#define SD_NAME_MAX 64
+#define SD_TMP      SD_MOUNT_POINT "/~upload.tmp"
+#define SD_OLD      SD_MOUNT_POINT "/~upload.old"
+
+/* A file in the card's root: [A-Za-z0-9._-], 1-64 characters, no leading dot. */
+static bool sd_name(httpd_req_t *req, char *path, size_t cap)
+{
+    const char *name = req->uri + strlen(SD_PREFIX);
+    size_t len = strcspn(name, "?#");
+    if (len == 0 || len > SD_NAME_MAX || name[0] == '.') {
+        return false;
+    }
+    for (size_t i = 0; i < len; i++) {
+        char c = name[i];
+        if (!isalnum((unsigned char)c) && c != '.' && c != '_' && c != '-') {
+            return false;
+        }
+    }
+    snprintf(path, cap, SD_MOUNT_POINT "/%.*s", (int)len, name);
+    return true;
+}
+
+static bool sd_ready(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {  /* also refuses once a restart is pending */
+        return false;
+    }
+    if (!sd_card_is_mounted()) {
+        http_send_error(req, 503, "no SD card");
+        return false;
+    }
+    return true;
+}
+
+static esp_err_t h_sd_list(httpd_req_t *req)
+{
+    if (!sd_ready(req)) {
+        return ESP_OK;
+    }
+    DIR *dir = opendir(SD_MOUNT_POINT);
+    if (dir == NULL) {
+        return http_send_error(req, 500, "cannot read the card");
+    }
+    cJSON *arr = cJSON_CreateArray();
+    struct dirent *e;
+    char path[sizeof(SD_MOUNT_POINT) + 1 + 256];
+    while ((e = readdir(dir)) != NULL) {
+        if (e->d_name[0] == '~' || e->d_name[0] == '.') {
+            continue;
+        }
+        snprintf(path, sizeof(path), SD_MOUNT_POINT "/%s", e->d_name);
+        struct stat st;
+        if (stat(path, &st) != 0) {
+            continue;
+        }
+        cJSON *f = cJSON_CreateObject();
+        cJSON_AddStringToObject(f, "name", e->d_name);
+        cJSON_AddBoolToObject(f, "dir", S_ISDIR(st.st_mode));
+        cJSON_AddNumberToObject(f, "size", (double)st.st_size);
+        cJSON_AddItemToArray(arr, f);
+    }
+    closedir(dir);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddItemToObject(o, "files", arr);
+    uint64_t total = 0, free_b = 0;
+    if (sd_card_space(&total, &free_b) == ESP_OK) {
+        cJSON_AddNumberToObject(o, "total", (double)total);
+        cJSON_AddNumberToObject(o, "free", (double)free_b);
+    }
+    return http_send_json(req, 200, o);
+}
+
+static esp_err_t h_sd_get(httpd_req_t *req)
+{
+    if (!sd_ready(req)) {
+        return ESP_OK;
+    }
+    char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
+    if (!sd_name(req, path, sizeof(path))) {
+        return http_send_error(req, 400, "bad file name");
+    }
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        return http_send_error(req, 404, "no such file");
+    }
+    httpd_resp_set_type(req, "application/octet-stream");
+    http_common_headers(req);
+    static char chunk[4096];
+    size_t n;
+    esp_err_t err = ESP_OK;
+    while (err == ESP_OK && (n = fread(chunk, 1, sizeof(chunk), f)) > 0) {
+        err = httpd_resp_send_chunk(req, chunk, n);
+    }
+    fclose(f);
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return err;
+}
+
+static esp_err_t h_sd_put(httpd_req_t *req)
+{
+    if (!sd_ready(req)) {
+        return ESP_OK;
+    }
+    char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
+    if (!sd_name(req, path, sizeof(path))) {
+        return http_send_error(req, 400, "bad file name");
+    }
+    if (req->content_len > (size_t)CONFIG_FW_SD_MAX_UPLOAD_KB * 1024) {
+        return http_send_error(req, 413, "file too large");
+    }
+    /* Into a temporary file first, so a failed upload leaves the old file. */
+    FILE *f = fopen(SD_TMP, "wb");
+    if (f == NULL) {
+        return http_send_error(req, 500, "cannot write the card");
+    }
+    static char chunk[4096];
+    size_t left = req->content_len;
+    bool ok = true;
+    while (ok && left > 0) {
+        int r = http_recv(req, chunk, left < sizeof(chunk) ? left : sizeof(chunk));
+        ok = r > 0 && fwrite(chunk, 1, (size_t)r, f) == (size_t)r;
+        if (ok) {
+            left -= (size_t)r;
+        }
+    }
+    ok = (fclose(f) == 0) && ok;
+    if (!ok) {
+        remove(SD_TMP);
+        return http_send_error(req, 500, "upload failed");
+    }
+    /* FAT rename does not overwrite: move the old file aside first, and put
+     * it back if the new one cannot take its name. */
+    remove(SD_OLD);
+    bool had_old = rename(path, SD_OLD) == 0;
+    if (rename(SD_TMP, path) != 0) {
+        if (had_old) {
+            rename(SD_OLD, path);
+        }
+        remove(SD_TMP);
+        return http_send_error(req, 500, "rename failed");
+    }
+    remove(SD_OLD);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "ok", true);
+    cJSON_AddNumberToObject(o, "bytes", (double)req->content_len);
+    return http_send_json(req, 200, o);
+}
+
+static esp_err_t h_sd_delete(httpd_req_t *req)
+{
+    if (!sd_ready(req)) {
+        return ESP_OK;
+    }
+    char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
+    if (!sd_name(req, path, sizeof(path))) {
+        return http_send_error(req, 400, "bad file name");
+    }
+    if (remove(path) != 0) {
+        return http_send_error(req, 404, "no such file");
+    }
+    return http_send_ok(req);
+}
+
+/* ---- server ------------------------------------------------------------ */
+
+static const httpd_uri_t s_uris[] = {
+    { .uri = "/", .method = HTTP_GET, .handler = h_root },
+    { .uri = "/api/info", .method = HTTP_GET, .handler = h_info },
+    { .uri = "/api/status", .method = HTTP_GET, .handler = h_status },
+    { .uri = "/api/effects", .method = HTTP_GET, .handler = h_effects },
+    { .uri = "/api/login", .method = HTTP_POST, .handler = h_login },
+    { .uri = "/api/logout", .method = HTTP_POST, .handler = h_logout },
+    { .uri = "/api/config", .method = HTTP_GET, .handler = h_config_get },
+    { .uri = "/api/config", .method = HTTP_PUT, .handler = h_config_put },
+    { .uri = "/api/demo", .method = HTTP_GET, .handler = h_demo_get },
+    { .uri = "/api/demo", .method = HTTP_PUT, .handler = h_demo_put },
+    { .uri = "/api/wifi", .method = HTTP_PUT, .handler = h_wifi },
+    { .uri = "/api/psk", .method = HTTP_PUT, .handler = h_psk },
+    { .uri = "/api/password", .method = HTTP_PUT, .handler = h_password },
+    { .uri = "/api/reboot", .method = HTTP_POST, .handler = h_reboot },
+    { .uri = "/api/factory-reset", .method = HTTP_POST, .handler = h_factory_reset },
+    { .uri = "/api/sd", .method = HTTP_GET, .handler = h_sd_list },
+    { .uri = SD_PREFIX "*", .method = HTTP_GET, .handler = h_sd_get },
+    { .uri = SD_PREFIX "*", .method = HTTP_PUT, .handler = h_sd_put },
+    { .uri = SD_PREFIX "*", .method = HTTP_DELETE, .handler = h_sd_delete },
+};
+
+esp_err_t http_api_start(void)
+{
+    auth_init();
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.max_uri_handlers = sizeof(s_uris) / sizeof(s_uris[0]);
+    cfg.uri_match_fn = httpd_uri_match_wildcard;
+    cfg.lru_purge_enable = true;
+    cfg.stack_size = 8192; /* Argon2 verification and the key derivation */
+    httpd_handle_t server = NULL;
+    ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");
+    for (size_t i = 0; i < sizeof(s_uris) / sizeof(s_uris[0]); i++) {
+        ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &s_uris[i]), TAG, "URI %s", s_uris[i].uri);
+    }
+    ESP_LOGI(TAG, "HTTP API on port 80");
+    return ESP_OK;
+}

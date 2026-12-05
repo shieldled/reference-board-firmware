@@ -1,0 +1,155 @@
+/* Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+#include "effects.h"
+
+#include <string.h>
+
+#include "esp_random.h"
+
+#include "board.h"
+
+static const char *const s_names[EFFECT_COUNT] = {
+    [EFFECT_OFF] = "Off",         [EFFECT_RAINBOW] = "Rainbow", [EFFECT_CHASE] = "Chase",
+    [EFFECT_BREATHE] = "Breathe", [EFFECT_STROBE] = "Strobe",   [EFFECT_SPARKLE] = "Sparkle",
+    [EFFECT_WIPE] = "Wipe",       [EFFECT_THEATER] = "Theater", [EFFECT_FIRE] = "Fire",
+    [EFFECT_BOUNCE] = "Bounce",
+};
+
+/* Sparkle: the current level of every pixel, decayed each frame. */
+static uint8_t s_sparkle[BOARD_STRIP_COUNT][BOARD_MAX_LEDS_PER_STRIP];
+
+const char *effects_name(effect_t effect)
+{
+    return (unsigned)effect < EFFECT_COUNT ? s_names[effect] : "Unknown";
+}
+
+void effects_reset(void)
+{
+    memset(s_sparkle, 0, sizeof(s_sparkle));
+}
+
+/* hue 0..359, sat and val 0..255; the same mapping as led_strip_set_pixel_hsv. */
+static void hsv(uint8_t px[4], uint32_t h, uint32_t s, uint32_t v)
+{
+    h %= 360;
+    uint32_t rgb_max = v;
+    uint32_t rgb_min = rgb_max * (255 - s) / 255;
+    uint32_t i = h / 60;
+    uint32_t diff = h % 60;
+    uint32_t adj = (rgb_max - rgb_min) * diff / 60;
+    uint32_t r, g, b;
+    switch (i) {
+    case 0:  r = rgb_max;       g = rgb_min + adj; b = rgb_min;       break;
+    case 1:  r = rgb_max - adj; g = rgb_max;       b = rgb_min;       break;
+    case 2:  r = rgb_min;       g = rgb_max;       b = rgb_min + adj; break;
+    case 3:  r = rgb_min;       g = rgb_max - adj; b = rgb_max;       break;
+    case 4:  r = rgb_min + adj; g = rgb_min;       b = rgb_max;       break;
+    default: r = rgb_max;       g = rgb_min;       b = rgb_max - adj; break;
+    }
+    px[0] = (uint8_t)r;
+    px[1] = (uint8_t)g;
+    px[2] = (uint8_t)b;
+    px[3] = 0;
+}
+
+void effects_render(effect_t effect, uint32_t frame, int strips, int count, int stride,
+                    uint8_t (*out)[4])
+{
+    const uint8_t full = 255;
+    for (int s = 0; s < strips; s++) {
+        uint8_t (*px)[4] = out + s * stride;
+        switch (effect) {
+        case EFFECT_RAINBOW: {
+            uint32_t base = (frame * 3u) % 360u;
+            for (int i = 0; i < count; i++) {
+                hsv(px[i], base + (uint32_t)i * 360u / (uint32_t)count, 255, full);
+            }
+            break;
+        }
+        case EFFECT_CHASE: {
+            int head = (int)(frame % (uint32_t)count);
+            uint32_t hue = frame * 4u + (uint32_t)s * 45u;
+            for (int i = 0; i < count; i++) {
+                int behind = (head - i + count) % count;
+                uint8_t v = behind == 0 ? full : behind == 1 ? full / 3 : behind == 2 ? full / 10 : 0;
+                hsv(px[i], hue, 255, v);
+            }
+            break;
+        }
+        case EFFECT_BREATHE: {
+            const uint32_t period = 150; /* 3 s at 20 ms per frame */
+            uint32_t t = frame % period;
+            uint32_t tri = t < period / 2 ? t : period - t;
+            uint8_t v = (uint8_t)(tri * full / (period / 2));
+            for (int i = 0; i < count; i++) {
+                hsv(px[i], 180, 255, v);
+            }
+            break;
+        }
+        case EFFECT_STROBE: {
+            uint8_t v = ((frame / 5) % 2) == 0 ? full : 0; /* 100 ms on/off */
+            for (int i = 0; i < count; i++) {
+                px[i][0] = px[i][1] = px[i][2] = v;
+                px[i][3] = 0;
+            }
+            break;
+        }
+        case EFFECT_SPARKLE:
+            for (int i = 0; i < count; i++) {
+                if ((esp_random() & 0x1F) == 0) {
+                    s_sparkle[s][i] = full;
+                } else {
+                    s_sparkle[s][i] = (uint8_t)(s_sparkle[s][i] * 7u / 8u);
+                }
+                px[i][0] = px[i][1] = px[i][2] = s_sparkle[s][i];
+                px[i][3] = 0;
+            }
+            break;
+        case EFFECT_WIPE: {
+            uint32_t step = frame / 4;
+            uint32_t cycle = (uint32_t)count + 3;
+            int lit = (int)(step % cycle);
+            if (lit > count) {
+                lit = count;
+            }
+            uint32_t hue = (step / cycle) * 36u + (uint32_t)s * 20u;
+            for (int i = 0; i < count; i++) {
+                hsv(px[i], hue, 255, i < lit ? full : 0);
+            }
+            break;
+        }
+        case EFFECT_THEATER: {
+            int offset = (int)((frame / 6) % 3);
+            uint32_t hue = (frame / 6) * 10u + (uint32_t)s * 30u;
+            for (int i = 0; i < count; i++) {
+                hsv(px[i], hue, 255, (i % 3) == offset ? full : 0);
+            }
+            break;
+        }
+        case EFFECT_FIRE:
+            for (int i = 0; i < count; i++) {
+                uint32_t r = esp_random();
+                hsv(px[i], (r >> 8) % 25, 255, (uint8_t)(128 + (r % 128)));
+            }
+            break;
+        case EFFECT_BOUNCE: {
+            int head = 0;
+            if (count > 1) {
+                int span = count - 1;
+                int pos = (int)((frame / 2) % (uint32_t)(2 * span));
+                head = pos <= span ? pos : 2 * span - pos;
+            }
+            uint32_t hue = (frame / 2) * 5u + (uint32_t)s * 45u;
+            for (int i = 0; i < count; i++) {
+                int d = head > i ? head - i : i - head;
+                hsv(px[i], hue, 255, d == 0 ? full : d == 1 ? full / 3 : 0);
+            }
+            break;
+        }
+        case EFFECT_OFF:
+        default:
+            memset(px, 0, (size_t)count * 4);
+            break;
+        }
+    }
+}

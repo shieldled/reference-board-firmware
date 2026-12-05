@@ -1,0 +1,39 @@
+# Copyright (c) 2025-2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
+#
+#   make build                   build with a local ESP-IDF (IDF_EXPORT)
+#   make docker-build            build in the espressif/idf image (rootless docker:
+#                                files keep your ownership)
+#   make flash PORT=/dev/ttyACM0
+#   make monitor PORT=/dev/ttyACM0
+
+SHELL := /bin/bash
+
+IDF_EXPORT ?= $(HOME)/esp/esp-idf-v6.0/export.sh
+IDF_IMAGE  ?= espressif/idf:v6.0
+BUILD_DIR  ?= build
+PORT       ?= /dev/ttyACM0
+
+IDF_ENV = if [ -f "$(IDF_EXPORT)" ]; then . "$(IDF_EXPORT)" >/dev/null 2>&1; fi;
+
+.DEFAULT_GOAL := build
+.PHONY: build docker-build flash monitor clean submodules
+
+submodules:
+	@test -f components/shieldnet/libshieldnet/shieldnet.cmake || git submodule update --init
+
+build: submodules
+	@$(IDF_ENV) idf.py -B "$(BUILD_DIR)" build
+
+docker-build: submodules
+	docker run --rm -v "$(CURDIR)":/project -w /project \
+		$(IDF_IMAGE) idf.py -B "$(BUILD_DIR)" build
+
+flash: build
+	@$(IDF_ENV) idf.py -B "$(BUILD_DIR)" -p "$(PORT)" flash
+
+monitor:
+	@$(IDF_ENV) idf.py -B "$(BUILD_DIR)" -p "$(PORT)" monitor
+
+clean:
+	rm -rf "$(BUILD_DIR)"

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShieldLED S3 setup</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+  main { max-width: 26rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin: .8rem 0 .2rem; font-size: .9rem; color: #bbb; }
+  input, select, button { width: 100%; box-sizing: border-box; padding: .6rem; font-size: 1rem;
+    border-radius: .4rem; border: 1px solid #444; background: #222; color: #eee; }
+  button { margin-top: 1.2rem; background: #2a6; border: 0; font-weight: 600; }
+  button.secondary { background: #333; margin-top: .4rem; }
+  .hint { font-size: .8rem; color: #888; }
+  #msg { margin-top: 1rem; white-space: pre-wrap; }
+  .err { color: #f66; } .ok { color: #6f6; }
+  code { word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ShieldLED S3 setup</h1>
+  <p class="hint">Device <code id="devid">…</code></p>
+  <form id="f" autocomplete="off">
+    <label for="ssid">Wi-Fi network</label>
+    <input id="ssid" maxlength="32" required list="nets">
+    <datalist id="nets"></datalist>
+    <button type="button" class="secondary" id="scan">Scan for networks</button>
+
+    <label for="wpass">Wi-Fi password</label>
+    <input id="wpass" type="password" maxlength="64">
+    <div class="hint">Empty for an open network.</div>
+
+    <label for="psk">ShieldNet PSK</label>
+    <input id="psk" type="password" maxlength="64" pattern="[0-9a-fA-F]{64}" required>
+    <div class="hint">64 hexadecimal digits, the same your controller uses. The device keeps only the key derived from it.</div>
+
+    <label for="label">Label</label>
+    <input id="label" maxlength="63">
+
+    <label for="admin">Admin password (HTTP API)</label>
+    <input id="admin" type="password" minlength="8" maxlength="128" required>
+    <label for="admin2">Repeat admin password</label>
+    <input id="admin2" type="password" minlength="8" maxlength="128" required>
+
+    <button type="submit">Save and connect</button>
+  </form>
+  <div id="msg"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function msg(text, ok) { $('msg').textContent = text; $('msg').className = ok ? 'ok' : 'err'; }
+
+fetch('/api/info').then(r => r.json()).then(i => {
+  $('devid').textContent = i.device_id + ' (' + i.hostname + ')';
+  $('label').value = i.label;
+}).catch(() => {});
+
+$('scan').onclick = async () => {
+  $('scan').textContent = 'Scanning…';
+  try {
+    const r = await (await fetch('/api/scan')).json();
+    const dl = $('nets'); dl.innerHTML = '';
+    const seen = new Set();
+    r.networks.sort((a, b) => b.rssi - a.rssi).forEach(n => {
+      if (seen.has(n.ssid)) return; seen.add(n.ssid);
+      const o = document.createElement('option');
+      o.value = n.ssid; o.label = n.rssi + ' dBm' + (n.secure ? '' : ' (open)');
+      dl.appendChild(o);
+    });
+    $('scan').textContent = seen.size + ' networks found';
+  } catch (e) { $('scan').textContent = 'Scan failed, try again'; }
+};
+
+$('f').onsubmit = async ev => {
+  ev.preventDefault();
+  if ($('admin').value !== $('admin2').value) { msg('The admin passwords differ.'); return; }
+  const body = {
+    ssid: $('ssid').value, wifi_password: $('wpass').value, psk: $('psk').value.trim(),
+    label: $('label').value, admin_password: $('admin').value,
+  };
+  msg('Saving…', true);
+  try {
+    const r = await fetch('/api/provision', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) { msg(j.error || ('Error ' + r.status)); return; }
+    ['wpass', 'psk', 'admin', 'admin2'].forEach(id => $(id).value = '');
+    msg('Saved. The device restarts and joins "' + body.ssid + '".\n' +
+        'Find it at http://' + j.hostname + '.local/ or by its address on your network.', true);
+  } catch (e) { msg('Request failed: ' + e); }
+};
+</script>
+</body>
+</html>

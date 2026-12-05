@@ -1,0 +1,70 @@
+# Copyright (c) 2025-2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
+menu "ShieldLED S3 firmware"
+
+    config FW_SN_PORT
+        int "ShieldNet UDP port"
+        range 1 65535
+        default 7700
+        help
+            Port the ShieldNet device listens on, advertised over mDNS as
+            _sled_l1._udp. Can be changed later through the HTTP API.
+
+    config FW_DEFAULT_LEDS
+        int "LEDs per output on first boot"
+        range 1 1024
+        default 10
+        help
+            Up to 1024 in RGB mode and 768 in RGBW mode (clamped when the mode
+            is RGBW). Both can be changed later through the HTTP API.
+
+    config FW_PROV_AP_OPEN
+        bool "Open (unencrypted) provisioning access point"
+        default n
+        help
+            DEVELOPMENT ONLY. The provisioning form carries the Wi-Fi password,
+            the ShieldNet PSK and the admin password. With this off the access
+            point uses WPA2 with a random per-unit password, printed on the
+            serial console and shown on the OLED.
+
+    config FW_LED_DMA_INTERNAL
+        bool "LED DMA buffer in internal RAM"
+        default n
+        help
+            The LED output buffer is 98 KiB per frame. By default two of them
+            sit in PSRAM, so a frame is encoded while the previous one is on
+            the wire (about 32 frames/s at 1024 LEDs per output). While the
+            flash is written (settings saved to NVS) PSRAM is unreachable for
+            DMA and the frame on the wire at that moment may glitch.
+
+            With this on, one buffer sits in internal RAM: no glitch during
+            flash writes, but 98 KiB less internal heap for Wi-Fi and lwIP, and
+            encoding no longer overlaps the transfer (about 28 frames/s at full
+            length).
+
+    config FW_OLED_ENABLE
+        bool "SSD1306 status display (I2C, SCL=GPIO17, SDA=GPIO18)"
+        default y
+        help
+            A missing display is tolerated at run time either way.
+
+    config FW_SD_ENABLE
+        bool "SD card and its file API"
+        default y
+
+    config FW_SD_MAX_UPLOAD_KB
+        int "Largest SD card upload (KiB)"
+        depends on FW_SD_ENABLE
+        range 1 65536
+        default 1024
+
+    config FW_API_ALLOW_PSK_CHANGE
+        bool "Allow re-keying the ShieldNet PSK through the HTTP API"
+        default n
+        help
+            The station-mode HTTP API is plain HTTP: a PSK sent through it can be
+            read by anyone who can see the network traffic. Turn this off to
+            allow re-keying only through a factory reset and the provisioning
+            access point.
+
+endmenu
