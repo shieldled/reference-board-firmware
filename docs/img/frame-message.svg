@@ -1,0 +1,113 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1180' height='570' viewBox='0 0 1180 570'><defs><marker id='arrow' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#616e7c'/></marker><pattern id='hatch' width='8' height='8' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><rect width='8' height='8' fill='#f5f7fa'/><line x1='0' y1='0' x2='0' y2='8' stroke='#cbd2d9' stroke-width='3'/></pattern></defs><rect width='100%' height='100%' fill='#ffffff'/><text x='24' y='32' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='18' fill='#1f2933' text-anchor='start' font-weight='bold'>A PIXEL_FRAME message (all fields big-endian)</text>
+<text x='24' y='62' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#616e7c' text-anchor='start' font-weight='normal'>On the stream: one 16 448-byte message (full RGB frame) = 13 KCP segments</text>
+<rect x='24' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='70.66196498054475' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 0</text>
+<rect x='117.32392996108949' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='163.98589494163423' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 1</text>
+<rect x='210.64785992217898' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='257.30982490272373' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 2</text>
+<rect x='303.97178988326846' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='350.6337548638132' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 3</text>
+<rect x='397.29571984435796' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='443.9576848249027' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 4</text>
+<rect x='490.61964980544747' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='537.2816147859922' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 5</text>
+<rect x='583.9435797665369' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='630.6055447470817' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 6</text>
+<rect x='677.2675097276264' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='723.9294747081711' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 7</text>
+<rect x='770.5914396887158' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='817.2534046692606' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 8</text>
+<rect x='863.9153696498053' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='910.57733463035' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 9</text>
+<rect x='957.2392996108947' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='1003.9012645914395' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 10</text>
+<rect x='1050.5632295719843' y='72' width='91.32392996108949' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='1097.225194552529' y='92' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='middle' font-weight='normal'>seg 11</text>
+<rect x='1143.8871595330738' y='72' width='10.112840466926173' height='30' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1' />
+<text x='24' y='120' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>12 × 1356 B + 176 B · each segment: 1356 B payload + 44 B framing ≤ SN_WIRE_MTU 1400 → one UDP datagram</text>
+<text x='24' y='156' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='start' font-weight='bold'>The message</text>
+<rect x='24' y='168' width='110' height='44' rx='0' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.2' />
+<text x='79.0' y='188' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>Size</text>
+<text x='79.0' y='204' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 B</text>
+<text x='27' y='226' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>0</text>
+<rect x='134' y='168' width='130' height='44' rx='0' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.2' />
+<text x='199.0' y='188' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>OriginalSize</text>
+<text x='199.0' y='204' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 B</text>
+<text x='137' y='226' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>4</text>
+<rect x='264' y='168' width='130' height='44' rx='0' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.2' />
+<text x='329.0' y='188' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>MessageType</text>
+<text x='329.0' y='204' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 B</text>
+<text x='267' y='226' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>8</text>
+<rect x='394' y='168' width='150' height='44' rx='0' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.2' />
+<text x='469.0' y='188' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>MessageNum</text>
+<text x='469.0' y='204' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>8 B</text>
+<text x='397' y='226' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>12</text>
+<rect x='544' y='168' width='522' height='44' rx='0' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='805.0' y='188' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>ciphertext  (N bytes)</text>
+<text x='805.0' y='204' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>XChaCha20</text>
+<text x='547' y='226' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>20</text>
+<rect x='1066' y='168' width='90' height='44' rx='0' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='1111.0' y='188' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>tag</text>
+<text x='1111.0' y='204' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>16 B</text>
+<text x='1069' y='226' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>20+N</text>
+<path d='M24,166 L24,160 L544,160 L544,166' stroke='#9aa5b1' stroke-width='1.2' fill='none'/>
+<text x='284.0' y='154' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'></text>
+<text x='284.0' y='154' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>20-byte header = AEAD associated data</text>
+<text x='329.0' y='246' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>kind 0x00:</text>
+<text x='329.0' y='260' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>PIXEL_FRAME</text>
+<text x='329.0' y='274' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>bit 31: LZ4</text>
+<text x='469.0' y='246' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>AEAD nonce:</text>
+<text x='469.0' y='260' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>0⁸ ‖ num ‖ 0⁸</text>
+<text x='1111.0' y='246' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>Poly1305</text>
+<path d='M544,212 L544,290 L24,340' stroke='#9aa5b1' stroke-width='1.5' fill='none' stroke-dasharray='4 3'/>
+<path d='M1066,212 L1066,290 L1156,340' stroke='#9aa5b1' stroke-width='1.5' fill='none' stroke-dasharray='4 3'/>
+<text x='805.0' y='268' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal' font-style='italic'>open (g_raw → g_dec), then LZ4 into g_decomp if bit 31 is set</text>
+<text x='24' y='332' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='1' fill='#1f2933' text-anchor='middle' font-weight='normal'></text>
+<rect x='24' y='340' width='140' height='44' rx='0' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='94.0' y='360' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>FrameNumber</text>
+<text x='94.0' y='376' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>8 B · int64</text>
+<text x='27' y='398' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>0</text>
+<rect x='164' y='340' width='140' height='44' rx='0' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='234.0' y='360' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>NotBefore</text>
+<text x='234.0' y='376' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>8 B · Unix ns</text>
+<text x='167' y='398' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>8</text>
+<rect x='304' y='340' width='140' height='44' rx='0' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='374.0' y='360' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>NotAfter</text>
+<text x='374.0' y='376' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>8 B · Unix ns</text>
+<text x='307' y='398' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>16</text>
+<rect x='444' y='340' width='140' height='44' rx='0' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='514.0' y='360' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>BufferLength</text>
+<text x='514.0' y='376' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 B · int32 = 4·P</text>
+<text x='447' y='398' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>24</text>
+<text x='587' y='398' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='11' fill='#616e7c' text-anchor='start' font-weight='normal'>28</text>
+<path d='M24,404 L24,410 L584,410 L584,404' stroke='#9aa5b1' stroke-width='1.2' fill='none'/>
+<text x='304.0' y='425' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>28-byte PIXEL_FRAME header (NotBefore/NotAfter ignored: no pts)</text>
+<rect x='584' y='340' width='572' height='44' rx='0' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.2' />
+<text x='870.0' y='360' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='13' fill='#1f2933' text-anchor='middle' font-weight='bold'>pixels: P × 4 bytes</text>
+<text x='870.0' y='376' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>P ≤ 4 × N</text>
+<rect x='584.0' y='424' width='139.0' height='44' rx='4' fill='#ffffff' stroke='#d64545' stroke-width='1.5' />
+<text x='653.5' y='443' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#d64545' text-anchor='middle' font-weight='bold'>output 0</text>
+<text x='653.5' y='460' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>pixels 0 … N−1</text>
+<rect x='727.0' y='424' width='139.0' height='44' rx='4' fill='#ffffff' stroke='#2f9a52' stroke-width='1.5' />
+<text x='796.5' y='443' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#2f9a52' text-anchor='middle' font-weight='bold'>output 1</text>
+<text x='796.5' y='460' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>pixels N … 2N−1</text>
+<rect x='870.0' y='424' width='139.0' height='44' rx='4' fill='#ffffff' stroke='#2f6fdb' stroke-width='1.5' />
+<text x='939.5' y='443' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#2f6fdb' text-anchor='middle' font-weight='bold'>output 2</text>
+<text x='939.5' y='460' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>pixels 2N … 3N−1</text>
+<rect x='1013.0' y='424' width='139.0' height='44' rx='4' fill='#ffffff' stroke='#d9822b' stroke-width='1.5' />
+<text x='1082.5' y='443' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#d9822b' text-anchor='middle' font-weight='bold'>output 3</text>
+<text x='1082.5' y='460' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal'>pixels 3N … 4N−1</text>
+<path d='M584,384 L584,424' stroke='#9aa5b1' stroke-width='1.5' fill='none' stroke-dasharray='4 3'/>
+<path d='M1156,384 L1156,424' stroke='#9aa5b1' stroke-width='1.5' fill='none' stroke-dasharray='4 3'/>
+<text x='24' y='516' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>each pixel:</text>
+<rect x='110' y='494' width='46' height='34' rx='0' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.2' />
+<text x='133' y='516' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#d64545' text-anchor='middle' font-weight='bold'>R</text>
+<rect x='156' y='494' width='46' height='34' rx='0' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.2' />
+<text x='179' y='516' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#2f9a52' text-anchor='middle' font-weight='bold'>G</text>
+<rect x='202' y='494' width='46' height='34' rx='0' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.2' />
+<text x='225' y='516' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#2f6fdb' text-anchor='middle' font-weight='bold'>B</text>
+<rect x='248' y='494' width='46' height='34' rx='0' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.2' />
+<text x='271' y='516' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#616e7c' text-anchor='middle' font-weight='bold'>W</text>
+<text x='308' y='516' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>always 4 bytes, whatever the LED type; W is ignored on RGB strips</text>
+<text x='1156' y='552' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='end' font-weight='normal'>Full frames: RGB 4 × 1024 → 16 384 B of pixels, 16 448 B message; RGBW 4 × 768 → 12 288 B, 12 352 B</text></svg>

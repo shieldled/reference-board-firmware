@@ -139,6 +139,20 @@ the others are configuration, tooling or testing.
   here) and keep the brownout detector on. Store core dumps in flash
   (`CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH`, encrypted under flash encryption) so
   field crashes can be analysed.
+- [ ] **OLED burn-in (not implemented).** The display stays on at contrast
+  `0xCF` (`main/oled.c`) and shows mostly static text, refreshed twice a second,
+  for the life of the unit. OLED pixels age with use, so the label, the IP and
+  the line layout will burn in within months. Before shipping units with a
+  display:
+  - blank the display (SSD1306 `0xAE`) after a few minutes without a change of
+    state, and wake it on a button press or an event (setup mode, a controller
+    connecting, an error);
+  - lower the contrast (`0x81`) for normal operation, keeping full contrast
+    only while someone is likely to be looking, such as in setup mode;
+  - shift the text by a pixel or two now and then, so the same pixels are not
+    lit all the time;
+  - or leave the display off by default and turn it on from the button or the
+    API.
 - [ ] **Wi-Fi country.** The firmware does not set a regulatory domain. Set it
   for your markets with `esp_wifi_set_country_code`.
 - [ ] **Releases.** Build from a git tag, so the version reads `v1.2.0`

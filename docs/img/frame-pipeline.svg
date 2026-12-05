@@ -1,0 +1,126 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1180' height='560' viewBox='0 0 1180 560'><defs><marker id='arrow' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#616e7c'/></marker><pattern id='hatch' width='8' height='8' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><rect width='8' height='8' fill='#f5f7fa'/><line x1='0' y1='0' x2='0' y2='8' stroke='#cbd2d9' stroke-width='3'/></pattern></defs><rect width='100%' height='100%' fill='#ffffff'/><text x='24' y='32' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='18' fill='#1f2933' text-anchor='start' font-weight='bold'>From the network to the data lines</text>
+<rect x='16' y='68' width='156' height='148' rx='10' fill='none' stroke='#52606d' stroke-width='1' stroke-dasharray='4 4' />
+<text x='26' y='84' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#52606d' text-anchor='start' font-weight='bold'>lwIP / Wi-Fi</text>
+<rect x='180' y='68' width='320' height='148' rx='10' fill='none' stroke='#2f6fdb' stroke-width='1' stroke-dasharray='4 4' />
+<text x='190' y='84' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f6fdb' text-anchor='start' font-weight='bold'>sn_rx task</text>
+<rect x='508' y='68' width='648' height='148' rx='10' fill='none' stroke='#7a4bd1' stroke-width='1' stroke-dasharray='4 4' />
+<text x='518' y='84' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#7a4bd1' text-anchor='start' font-weight='bold'>sn_agent task</text>
+<rect x='24' y='96' width='140' height='104' rx='6' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.5' />
+<text x='94.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>Wi-Fi + lwIP</text>
+<text x='94.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>UDP pbufs</text>
+<text x='94.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>mailbox: 64</text>
+<rect x='72.5' y='178' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='94.0' y='190' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<rect x='188' y='96' width='140' height='104' rx='6' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.5' />
+<text x='258.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>datagram</text>
+<text x='258.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>recvfrom</text>
+<text x='258.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>2 KiB static</text>
+<rect x='226.0' y='178' width='64' height='16' rx='8' fill='#ffffff' stroke='#2f6fdb' stroke-width='1' />
+<text x='258.0' y='190' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f6fdb' text-anchor='middle' font-weight='bold'>internal</text>
+<line x1='166' y1='148.0' x2='185' y2='148.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='352' y='96' width='140' height='104' rx='6' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.5' />
+<text x='422.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>KCP</text>
+<text x='422.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>reorder, reassemble</text>
+<text x='422.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>≤ 64 × 1356 B</text>
+<rect x='400.5' y='178' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='422.0' y='190' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<line x1='330' y1='148.0' x2='349' y2='148.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='516' y='96' width='140' height='104' rx='6' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.5' />
+<text x='586.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>g_raw</text>
+<text x='586.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>sealed payload</text>
+<text x='586.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>16 512 B</text>
+<rect x='564.5' y='178' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='586.0' y='190' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<line x1='494' y1='148.0' x2='513' y2='148.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='680' y='96' width='140' height='104' rx='6' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.5' />
+<text x='750.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>g_dec</text>
+<text x='750.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>AEAD open</text>
+<text x='750.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>16 512 B</text>
+<rect x='728.5' y='178' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='750.0' y='190' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<line x1='658' y1='148.0' x2='677' y2='148.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='844' y='96' width='140' height='104' rx='6' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.5' stroke-dasharray='5 4' />
+<text x='914.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>g_decomp</text>
+<text x='914.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>LZ4, if bit 31</text>
+<text x='914.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>16 512 B</text>
+<rect x='892.5' y='178' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='914.0' y='190' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<line x1='822' y1='148.0' x2='841' y2='148.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='1008' y='96' width='140' height='104' rx='6' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.5' />
+<text x='1078.0' y='118' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>frame_parse</text>
+<text x='1078.0' y='138' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>28-byte header</text>
+<text x='1078.0' y='155' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>zero-copy</text>
+<line x1='986' y1='148.0' x2='1005' y2='148.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<path d='M750.0,200 C750.0,234 1058.0,234 1058.0,203' stroke='#616e7c' stroke-width='1.5' fill='none' marker-end='url(#arrow)' stroke-dasharray='4 3'/>
+<text x='914.0' y='244' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='middle' font-weight='normal' font-style='italic'>not compressed</text>
+<rect x='1000' y='364' width='156' height='148' rx='10' fill='none' stroke='#2f9a52' stroke-width='1' stroke-dasharray='4 4' />
+<text x='1010' y='380' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f9a52' text-anchor='start' font-weight='bold'>s_fb_lock</text>
+<rect x='672' y='364' width='320' height='148' rx='10' fill='none' stroke='#2f9a52' stroke-width='1' stroke-dasharray='4 4' />
+<text x='682' y='380' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#2f9a52' text-anchor='start' font-weight='bold'>leds task</text>
+<rect x='16' y='364' width='484' height='148' rx='10' fill='none' stroke='#52606d' stroke-width='1' stroke-dasharray='4 4' />
+<text x='26' y='380' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#52606d' text-anchor='start' font-weight='bold'>hardware</text>
+<rect x='1008' y='392' width='140' height='104' rx='6' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.5' />
+<text x='1078.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>s_fb</text>
+<text x='1078.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>frame buffer</text>
+<text x='1078.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 × 1024 × 4 B</text>
+<rect x='1056.5' y='474' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='1078.0' y='486' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<rect x='844' y='392' width='140' height='104' rx='6' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.5' />
+<text x='914.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>s_out</text>
+<text x='914.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>render copy</text>
+<text x='914.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 × 1024 × 4 B</text>
+<rect x='892.5' y='474' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='914.0' y='486' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<line x1='1006' y1='444.0' x2='987' y2='444.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='680' y='392' width='140' height='104' rx='6' fill='#fff0dc' stroke='#d9822b' stroke-width='1.5' />
+<text x='750.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>encode</text>
+<text x='750.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>× brightness</text>
+<text x='750.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>slot 1 of each bit</text>
+<line x1='842' y1='444.0' x2='823' y2='444.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='516' y='392' width='140' height='104' rx='6' fill='#fff0dc' stroke='#d9822b' stroke-width='1.5' />
+<text x='586.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>DMA buffers</text>
+<text x='586.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>2 × 99 264 B</text>
+<text x='586.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>(or 1 internal)</text>
+<rect x='564.5' y='474' width='43' height='16' rx='8' fill='#ffffff' stroke='#2f9a52' stroke-width='1' />
+<text x='586.0' y='486' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#2f9a52' text-anchor='middle' font-weight='bold'>PSRAM</text>
+<line x1='678' y1='444.0' x2='659' y2='444.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='352' y='392' width='140' height='104' rx='6' fill='#eceff3' stroke='#52606d' stroke-width='1.5' />
+<text x='422.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>GDMA</text>
+<text x='422.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>burst 64 B</text>
+<text x='422.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>transfer-done ISR</text>
+<rect x='390.0' y='474' width='64' height='16' rx='8' fill='#ffffff' stroke='#52606d' stroke-width='1' />
+<text x='422.0' y='486' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#52606d' text-anchor='middle' font-weight='bold'>hardware</text>
+<line x1='514' y1='444.0' x2='495' y2='444.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='188' y='392' width='140' height='104' rx='6' fill='#eceff3' stroke='#52606d' stroke-width='1.5' />
+<text x='258.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>LCD_CAM i80</text>
+<text x='258.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>8-bit bus</text>
+<text x='258.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>3.2 MHz</text>
+<rect x='226.0' y='474' width='64' height='16' rx='8' fill='#ffffff' stroke='#52606d' stroke-width='1' />
+<text x='258.0' y='486' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#52606d' text-anchor='middle' font-weight='bold'>hardware</text>
+<line x1='350' y1='444.0' x2='331' y2='444.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<rect x='24' y='392' width='140' height='104' rx='6' fill='#eceff3' stroke='#52606d' stroke-width='1.5' />
+<text x='94.0' y='414' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>GPIO 9–12</text>
+<text x='94.0' y='434' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>4 outputs</text>
+<text x='94.0' y='451' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>OE on GPIO 13</text>
+<rect x='62.0' y='474' width='64' height='16' rx='8' fill='#ffffff' stroke='#52606d' stroke-width='1' />
+<text x='94.0' y='486' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#52606d' text-anchor='middle' font-weight='bold'>hardware</text>
+<line x1='186' y1='444.0' x2='167' y2='444.0' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<line x1='1078.0' y1='202' x2='1078.0' y2='360' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<text x='1070.0' y='300.0' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#1f2933' text-anchor='end' font-weight='bold'>leds_publish</text>
+<text x='1070.0' y='316.0' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='11' fill='#616e7c' text-anchor='end' font-weight='normal'>copy, demo off</text>
+<rect x='844' y='252' width='140' height='58' rx='6' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.5' />
+<text x='914.0' y='274' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='14' fill='#1f2933' text-anchor='middle' font-weight='bold'>effects_render</text>
+<text x='914.0' y='294' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='middle' font-weight='normal'>demo mode</text>
+<line x1='914.0' y1='312' x2='914.0' y2='360' stroke='#616e7c' stroke-width='1.5' marker-end='url(#arrow)'/>
+<text x='996.0' y='436.0' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='10' fill='#616e7c' text-anchor='middle' font-weight='normal'>copy</text>
+<rect x='24' y='527' width='14' height='14' rx='3' fill='#e0ecff' stroke='#2f6fdb' stroke-width='1.2' />
+<text x='44' y='538' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>network</text>
+<rect x='113' y='527' width='14' height='14' rx='3' fill='#efe6ff' stroke='#7a4bd1' stroke-width='1.2' />
+<text x='133' y='538' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>decryption</text>
+<rect x='223' y='527' width='14' height='14' rx='3' fill='#e3f6e8' stroke='#2f9a52' stroke-width='1.2' />
+<text x='243' y='538' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>pixels</text>
+<rect x='305' y='527' width='14' height='14' rx='3' fill='#fff0dc' stroke='#d9822b' stroke-width='1.2' />
+<text x='325' y='538' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>bit stream</text>
+<rect x='415' y='527' width='14' height='14' rx='3' fill='#eceff3' stroke='#52606d' stroke-width='1.2' />
+<text x='435' y='538' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='start' font-weight='normal'>peripherals</text>
+<text x='1156' y='538' font-family='-apple-system,Segoe UI,Helvetica,Arial,sans-serif' font-size='12' fill='#616e7c' text-anchor='end' font-weight='normal'>dashed: skipped when the message is not compressed</text></svg>
