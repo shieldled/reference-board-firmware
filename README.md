@@ -272,7 +272,8 @@ is read:
 
 An oversized body gets `413`. Any request with a body that is refused (`401`,
 `413`, `415`, …) gets `Connection: close`, and the device closes the connection
-instead of reading the rest. A body must arrive within 10 s plus 1 s per 8 KiB.
+instead of reading the rest. A body must arrive within 10 s plus 1 s per 8 KiB,
+and the server waits at most 1 s for each receive or send on a connection.
 Authenticated calls send
 `Authorization: Bearer <token>`, using the token from `/api/login`. Tokens are
 kept in RAM: there are 4 slots, each valid for 12 h, and a restart logs everyone

@@ -701,6 +701,10 @@ esp_err_t http_api_start(void)
     cfg.max_uri_handlers = sizeof(s_routes) / sizeof(s_routes[0]);
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.lru_purge_enable = true;
+    /* httpd serves one request at a time: a stalled client blocks it for at
+     * most this long per receive or send. */
+    cfg.recv_wait_timeout = 1;
+    cfg.send_wait_timeout = 1;
     cfg.stack_size = 8192; /* Argon2 verification and the key derivation */
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");

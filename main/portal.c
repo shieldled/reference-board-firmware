@@ -223,6 +223,10 @@ esp_err_t portal_start(void)
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = sizeof(s_routes) / sizeof(s_routes[0]) + 2;
     cfg.lru_purge_enable = true;
+    /* httpd serves one request at a time: a stalled client blocks it for at
+     * most this long per receive or send. */
+    cfg.recv_wait_timeout = 1;
+    cfg.send_wait_timeout = 1;
     cfg.stack_size = 8192; /* Argon2 and the key derivation run in handlers */
     httpd_handle_t server = NULL;
     ESP_RETURN_ON_ERROR(httpd_start(&server, &cfg), TAG, "HTTP server");
