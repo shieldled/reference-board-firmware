@@ -29,4 +29,6 @@ main/http_api.c     station HTTP API; auth.c sessions; http_util.c helpers
 main/button.c, status_led.c, sd_card.c, oled.c
 main/www/           provision.html, index.html (embedded)
 components/shieldnet/  libshieldnet submodule + IDF component
+tools/torture.py    soak test: random full frames at a fixed rate, logs board health to CSV
+tools/frame_sizes.py  oversized, malformed and truncated pixel frames against a board
 ```
