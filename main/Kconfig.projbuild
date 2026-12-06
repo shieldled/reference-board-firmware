@@ -35,12 +35,14 @@ menu "ShieldLED S3 firmware"
             sit in PSRAM, so a frame is encoded while the previous one is on
             the wire (about 32 frames/s at 1024 LEDs per output). While the
             flash is written (settings saved to NVS) PSRAM is unreachable for
-            DMA and the frame on the wire at that moment may glitch.
+            DMA and the frame on the wire at that moment may glitch. Flash
+            cache misses also delay PSRAM, which is why the flash runs in QIO
+            (docs/led-engine.md).
 
             With this on, one buffer sits in internal RAM: no glitch during
             flash writes, but 98 KiB less internal heap for Wi-Fi and lwIP, and
-            encoding no longer overlaps the transfer (about 28 frames/s at full
-            length).
+            encoding no longer overlaps the transfer (about 23 frames/s at
+            1000 LEDs per output).
 
     config FW_OLED_ENABLE
         bool "SSD1306 status display (I2C, SCL=GPIO17, SDA=GPIO18)"

@@ -21,6 +21,7 @@
  */
 #include "leds.h"
 
+#include <inttypes.h>
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
@@ -33,6 +34,7 @@
 #include "esp_lcd_panel_io.h"
 #include "esp_log.h"
 #include "esp_memory_utils.h"
+#include "esp_timer.h"
 
 #include "sdkconfig.h"
 
@@ -85,6 +87,18 @@ static volatile bool s_demo;
 static volatile uint8_t s_effect;
 static volatile uint8_t s_speed;
 static volatile uint32_t s_refresh_errors;
+
+/* Transfers in flight, oldest first, for the done ISR to check that each took
+ * at least its time on the wire. A shorter one means esp_lcd took a "transfer
+ * done" while the DMA still held the chain: its next mount fails ("lli full",
+ * logged by gdma-link) and the driver restarts the old chain, so a frame is
+ * lost or torn without tx_color seeing an error. Counted as a refresh error. */
+#define TX_RING 4                       /* > trans_queue_depth */
+static int64_t s_tx_queued[TX_RING];    /* esp_timer time it was queued */
+static uint32_t s_tx_min_us[TX_RING];   /* its time on the wire, minus 10 % */
+static volatile uint32_t s_tx_head, s_tx_tail;
+static int64_t s_last_done;
+static volatile uint32_t s_early_done;
 static portMUX_TYPE s_count_mux = portMUX_INITIALIZER_UNLOCKED;
 static uint64_t s_refreshes;
 
@@ -109,6 +123,17 @@ static bool IRAM_ATTR on_trans_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_
                                     void *ctx)
 {
     (void)io; (void)e; (void)ctx;
+    if (s_tx_tail != s_tx_head) {
+        const uint32_t i = s_tx_tail % TX_RING;
+        const int64_t now = esp_timer_get_time();
+        /* It started no earlier than this, so the measured time is an upper bound. */
+        const int64_t start = s_tx_queued[i] > s_last_done ? s_tx_queued[i] : s_last_done;
+        if (now - start < s_tx_min_us[i]) {
+            s_early_done++;
+        }
+        s_last_done = now;
+        s_tx_tail++;
+    }
     BaseType_t woken = pdFALSE;
     xSemaphoreGiveFromISR(s_dma_free, &woken);
     return woken == pdTRUE;
@@ -159,6 +184,7 @@ static void render_task(void *arg)
     uint16_t last_leds = 0;
     int next_buf = 0;
     bool oe = false;
+    uint32_t early_seen = 0;
     TickType_t next = xTaskGetTickCount();
 
     for (;;) {
@@ -215,12 +241,22 @@ static void render_task(void *arg)
         }
         encode(leds, rgbw, s_brightness, !output);
         size_t len = ALIGN_UP(nbits * SLOTS_PER_BIT + RESET_BYTES);
+        const uint32_t slot = s_tx_head % TX_RING;
+        s_tx_queued[slot] = esp_timer_get_time();
+        s_tx_min_us[slot] = (uint32_t)(((uint64_t)len * 1000000u / PCLK_HZ) * 9 / 10);
+        s_tx_head++;
         if (esp_lcd_panel_io_tx_color(s_io, -1, s_dma, len) != ESP_OK) {
+            s_tx_head--;
             s_refresh_errors++;
             xSemaphoreGive(s_dma_free);
             continue;
         }
         next_buf = (next_buf + 1) % NBUF;
+        if (s_early_done != early_seen) {
+            early_seen = s_early_done;
+            ESP_LOGW(TAG, "LED transfer finished early (%" PRIu32 " so far): a frame was lost or torn",
+                     early_seen);
+        }
         taskENTER_CRITICAL(&s_count_mux);
         s_refreshes++;
         taskEXIT_CRITICAL(&s_count_mux);
@@ -325,7 +361,7 @@ void leds_get_state(leds_state_t *out)
     out->effect = (effect_t)s_effect;
     out->speed = s_speed;
     out->refreshes = leds_get_refreshes();
-    out->refresh_errors = s_refresh_errors;
+    out->refresh_errors = leds_get_refresh_errors();
 }
 
 uint16_t leds_get_count(void) { return s_leds; }
@@ -333,7 +369,7 @@ bool leds_get_rgbw(void) { return s_rgbw; }
 uint8_t leds_get_brightness(void) { return s_brightness; }
 bool leds_get_output_enabled(void) { return s_output; }
 bool leds_get_demo(void) { return s_demo; }
-uint32_t leds_get_refresh_errors(void) { return s_refresh_errors; }
+uint32_t leds_get_refresh_errors(void) { return s_refresh_errors + s_early_done; }
 
 uint64_t leds_get_refreshes(void)
 {

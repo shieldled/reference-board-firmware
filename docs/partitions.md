@@ -1,7 +1,8 @@
 # Flash layout and partitions
 
 The ESP32-S3-WROOM-1 on the reference board has 16 MB of flash, accessed in
-DIO mode at 80 MHz. The partition table is `partitions.csv`, selected by
+QIO mode at 80 MHz (see [LED output engine](led-engine.md#psram-flash-and-the-led-dma) for why
+not DIO). The partition table is `partitions.csv`, selected by
 `CONFIG_PARTITION_TABLE_CUSTOM` in `sdkconfig.defaults`.
 
 ## Map

@@ -118,9 +118,14 @@ the others are configuration, tooling or testing.
 - [ ] **Soak test.** Stream full-size frames (4 × 1024 RGB at 30 fps) from a
   real controller for 24 h or more. Watch for crashes and resets, and check
   `refresh_errors`, `dropped` and `min_free_internal` in `/api/status`.
-- [ ] **Open issue: GDMA link error.** `gdma_link_mount_buffers ... lli full`
-  was logged once during bring-up. Find out why before shipping (see
-  `main/leds.c` and esp_lcd's i80 driver).
+- [ ] **LED DMA margin.** With the flash in DIO mode, PSRAM stalls cut LED
+  transfers short about once every 40 s (`gdma_link_mount_buffers ... lli
+  full` in the log, a lost or torn frame). QIO mode fixed it in testing (0 in
+  42 000 frames), but only by shortening the stalls. Keep the flash in QIO, and
+  in the soak test confirm that `refresh_errors` stays at 0 with a controller
+  streaming, the control page open and settings being saved. Any increase is
+  a lost or torn frame; see
+  [LED output engine](led-engine.md#psram-flash-and-the-led-dma).
 - [ ] **Stack and heap margins.** The HTTP task overflowed at 8 KB (Argon2id)
   and now has 16 KB. Measure every task's high-water mark under load
   (`uxTaskGetStackHighWaterMark`) and keep at least 25 % free. Run a build with

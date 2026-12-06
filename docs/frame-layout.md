@@ -224,12 +224,16 @@ maximum layouts take the same number of bits; a static assertion in
   a transfer running at that moment can glitch.
 - **One buffer in internal RAM** (`CONFIG_FW_LED_DMA_INTERNAL`). There is no
   flash-write glitch, but encoding waits for the previous transfer, and it
-  costs 97 KiB of internal heap. About 28 fps at full length instead of 32.
+  costs 97 KiB of internal heap. About 23 fps at 1000 LEDs (measured) instead
+  of 32.
 - **Output disabled (SET_OUTPUT off).** The render task encodes with scale 0
   (all black), waits until every queued transfer has finished, then releases
   OE (GPIO 13 high). OE is enabled again before the next frame with output on.
 - **Transfer errors.** If a transfer cannot be queued, the buffer is given
-  back and `refresh_errors` in `/api/status` goes up.
+  back and `refresh_errors` in `/api/status` goes up. So does a transfer that
+  completes sooner than its time on the wire allows: the GDMA's PSRAM reads
+  stalled and a frame was lost or torn (see
+  [LED output engine](led-engine.md#psram-flash-and-the-led-dma)).
 
 Every queued transfer counts as one refresh (`leds.refreshes` in
 `/api/status`, STATUS `frames`), whatever drove it.

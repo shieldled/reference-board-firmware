@@ -56,7 +56,10 @@ The output is in `build/`:
 | `shieldled_s3.bin` (the application) | `0x10000` |
 
 `build/flash_args` lists the same offsets with the flash mode, frequency and
-size (DIO, 80 MHz, 16 MB).
+size (80 MHz, 16 MB). The flash runs in QIO mode: `flash_args` says `dio`,
+because the bootloader switches the chip to QIO itself (its log shows
+`SPI Mode : QIO`). Do not change it to DIO; see
+[LED output engine](led-engine.md#psram-flash-and-the-led-dma).
 
 `make clean` deletes `build/`.
 
@@ -66,6 +69,7 @@ The project settings are in `sdkconfig.defaults`:
 
 - target `esp32s3`, 16 MB flash, octal PSRAM, 240 MHz;
 - the custom partition table (`partitions.csv`, see [Flash layout and partitions](partitions.md));
+- flash in QIO mode, which the LED outputs depend on (see [LED output engine](led-engine.md#psram-flash-and-the-led-dma));
 - lwIP and Wi-Fi buffer sizes (see [ShieldNet](shieldnet.md)).
 
 `sdkconfig` is generated from `sdkconfig.defaults` on the first build and is
