@@ -18,6 +18,18 @@ static const char *const s_names[EFFECT_COUNT] = {
 /* Sparkle: the current level of every pixel, decayed each frame. */
 static uint8_t s_sparkle[BOARD_STRIP_COUNT][BOARD_MAX_LEDS_PER_STRIP];
 
+/* xorshift32, for per-pixel noise. esp_random() busy-waits about 22 us per call
+ * on the S3: one call per pixel overruns the frame and starves the idle task. */
+static uint32_t s_rng = 1;
+
+static uint32_t rnd(void)
+{
+    s_rng ^= s_rng << 13;
+    s_rng ^= s_rng >> 17;
+    s_rng ^= s_rng << 5;
+    return s_rng;
+}
+
 const char *effects_name(effect_t effect)
 {
     return (unsigned)effect < EFFECT_COUNT ? s_names[effect] : "Unknown";
@@ -26,6 +38,7 @@ const char *effects_name(effect_t effect)
 void effects_reset(void)
 {
     memset(s_sparkle, 0, sizeof(s_sparkle));
+    s_rng = esp_random() | 1; /* never 0 */
 }
 
 /* hue 0..359, sat and val 0..255; the same mapping as led_strip_set_pixel_hsv. */
@@ -96,7 +109,7 @@ void effects_render(effect_t effect, uint32_t frame, int strips, int count, int 
         }
         case EFFECT_SPARKLE:
             for (int i = 0; i < count; i++) {
-                if ((esp_random() & 0x1F) == 0) {
+                if ((rnd() & 0x1F) == 0) {
                     s_sparkle[s][i] = full;
                 } else {
                     s_sparkle[s][i] = (uint8_t)(s_sparkle[s][i] * 7u / 8u);
@@ -128,7 +141,7 @@ void effects_render(effect_t effect, uint32_t frame, int strips, int count, int 
         }
         case EFFECT_FIRE:
             for (int i = 0; i < count; i++) {
-                uint32_t r = esp_random();
+                uint32_t r = rnd();
                 hsv(px[i], (r >> 8) % 25, 255, (uint8_t)(128 + (r % 128)));
             }
             break;
