@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "effects.h"
 
+#include <stdbool.h>
 #include <string.h>
 
 #include "esp_random.h"
@@ -12,10 +13,12 @@ static const char *const s_names[EFFECT_COUNT] = {
     [EFFECT_OFF] = "Off",         [EFFECT_RAINBOW] = "Rainbow", [EFFECT_CHASE] = "Chase",
     [EFFECT_BREATHE] = "Breathe", [EFFECT_STROBE] = "Strobe",   [EFFECT_SPARKLE] = "Sparkle",
     [EFFECT_WIPE] = "Wipe",       [EFFECT_THEATER] = "Theater", [EFFECT_FIRE] = "Fire",
-    [EFFECT_BOUNCE] = "Bounce",
+    [EFFECT_BOUNCE] = "Bounce",   [EFFECT_CYCLE] = "Cycle",     [EFFECT_COMET] = "Comet",
+    [EFFECT_CONFETTI] = "Confetti", [EFFECT_WAVES] = "Waves", [EFFECT_POLICE] = "Police",
+    [EFFECT_TEST] = "RGB test",
 };
 
-/* Sparkle: the current level of every pixel, decayed each frame. */
+/* Sparkle and Confetti: the current level of every pixel, decayed each frame. */
 static uint8_t s_sparkle[BOARD_STRIP_COUNT][BOARD_MAX_LEDS_PER_STRIP];
 
 /* xorshift32, for per-pixel noise. esp_random() busy-waits about 22 us per call
@@ -156,6 +159,64 @@ void effects_render(effect_t effect, uint32_t frame, int strips, int count, int 
             for (int i = 0; i < count; i++) {
                 int d = head > i ? head - i : i - head;
                 hsv(px[i], hue, 255, d == 0 ? full : d == 1 ? full / 3 : 0);
+            }
+            break;
+        }
+        case EFFECT_CYCLE: {
+            uint32_t hue = frame * 2u + (uint32_t)s * 20u;
+            for (int i = 0; i < count; i++) {
+                hsv(px[i], hue, 255, full);
+            }
+            break;
+        }
+        case EFFECT_COMET: {
+            int tail = count / 6 < 3 ? 3 : count / 6 > 40 ? 40 : count / 6;
+            int head = (int)(frame % (uint32_t)count);
+            uint32_t hue = frame * 2u + (uint32_t)s * 45u;
+            for (int i = 0; i < count; i++) {
+                int behind = (head - i + count) % count;
+                uint32_t left = behind < tail ? (uint32_t)(tail - behind) : 0;
+                hsv(px[i], hue, 255, (uint8_t)(full * left * left / (uint32_t)(tail * tail)));
+            }
+            break;
+        }
+        case EFFECT_CONFETTI:
+            for (int i = 0; i < count; i++) {
+                if ((rnd() & 0x3F) == 0) {
+                    s_sparkle[s][i] = full;
+                } else {
+                    s_sparkle[s][i] = (uint8_t)(s_sparkle[s][i] * 15u / 16u);
+                }
+                hsv(px[i], (uint32_t)i * 97u + (uint32_t)s * 53u + frame / 2u, 255, s_sparkle[s][i]);
+            }
+            break;
+        case EFFECT_WAVES:
+            for (int i = 0; i < count; i++) {
+                uint32_t phase = ((uint32_t)i * 64u / 3u + frame * 6u) & 511u; /* 24 LEDs a wave */
+                uint32_t tri = phase < 256 ? phase : 511 - phase;
+                hsv(px[i], 190u + (uint32_t)s * 25u + tri / 8u, 255, (uint8_t)(tri * tri / 255u));
+            }
+            break;
+        case EFFECT_POLICE: {
+            uint32_t step = (frame / 4) % 12; /* 80 ms steps */
+            bool red = step == 0 || step == 2, blue = step == 6 || step == 8;
+            for (int i = 0; i < count; i++) {
+                bool first = count == 1 ? step < 6 : i < count / 2; /* one LED: red, then blue */
+                px[i][0] = first && red ? full : 0;
+                px[i][1] = 0;
+                px[i][2] = !first && blue ? full : 0;
+                px[i][3] = 0;
+            }
+            break;
+        }
+        case EFFECT_TEST: {
+            /* red, green, blue, W alone (dark on RGB strips), then R+G+B white: 1 s each */
+            uint32_t c = (frame / 50) % 5;
+            for (int i = 0; i < count; i++) {
+                px[i][0] = c == 0 || c == 4 ? full : 0;
+                px[i][1] = c == 1 || c == 4 ? full : 0;
+                px[i][2] = c == 2 || c == 4 ? full : 0;
+                px[i][3] = c == 3 ? full : 0;
             }
             break;
         }
