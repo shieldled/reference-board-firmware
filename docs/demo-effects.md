@@ -16,6 +16,12 @@ saved.
 | 7 | Theater | Every third LED lit, marching along |
 | 8 | Fire | Flickering red and orange |
 | 9 | Bounce | A dot with a short tail bounces from end to end |
+| 10 | Cycle | The whole strip in one colour, moving round the colour wheel |
+| 11 | Comet | A bright head with a fading tail (a sixth of the strip, 3 to 40 LEDs) runs along the strip |
+| 12 | Confetti | Random coloured twinkles that fade out |
+| 13 | Waves | Soft waves in blues and purples roll along the strip |
+| 14 | Police | The first half flashes red, then the second half blue (one LED: red, then blue) |
+| 15 | RGB test | Red, green, blue, the white LED alone (dark on RGB strips), then white from red, green and blue, one second each at 100 %: checks the colour order |
 
 Each output runs the effect with a slightly different hue, so the four strips
 can be told apart. **Speed** (20–200 %) scales the frame rate: 50 frames/s at

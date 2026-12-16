@@ -19,6 +19,12 @@ typedef enum {
     EFFECT_THEATER,
     EFFECT_FIRE,
     EFFECT_BOUNCE,
+    EFFECT_CYCLE,
+    EFFECT_COMET,
+    EFFECT_CONFETTI,
+    EFFECT_WAVES,
+    EFFECT_POLICE,
+    EFFECT_TEST,
     EFFECT_COUNT,
 } effect_t;
 
@@ -29,7 +35,7 @@ typedef enum {
 const char *effects_name(effect_t effect);
 
 /* Renders frame `frame` of `effect` for `strips` strips of `count` LEDs into
- * out[strip * stride + led] as R,G,B,W (W always 0). Call effects_reset when
+ * out[strip * stride + led] as R,G,B,W (W is 0 except in RGB test). Call effects_reset when
  * the effect or the count changes (it clears the sparkle state). */
 void effects_render(effect_t effect, uint32_t frame, int strips, int count, int stride,
                     uint8_t (*out)[4]);

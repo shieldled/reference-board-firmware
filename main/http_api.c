@@ -374,7 +374,7 @@ static esp_err_t h_demo_put(httpd_req_t *req)
     esp_err_t err = config_update(apply_demo, body, &s);
     cJSON_Delete(body);
     if (err == ESP_ERR_INVALID_ARG) {
-        return http_send_error(req, 400, "on: boolean, effect: 0-9, speed: 20-200");
+        return http_send_error(req, 400, "on: boolean, effect: 0-15, speed: 20-200");
     }
     if (err != ESP_OK) {
         return http_send_error(req, 500, "saving failed");
