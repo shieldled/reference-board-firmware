@@ -13,7 +13,7 @@ menu "ShieldLED S3 firmware"
     config FW_DEFAULT_LEDS
         int "LEDs per output on first boot"
         range 1 1024
-        default 10
+        default 256
         help
             Up to 1024 in RGB mode and 768 in RGBW mode (clamped when the mode
             is RGBW). Both can be changed later through the HTTP API.
