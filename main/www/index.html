@@ -34,8 +34,9 @@
   .dot.warn { background: var(--warn); }
 
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+  /* 4 columns only while a card stays about 10.5rem wide, so values such as the IP address fit */
+  @media (max-width: 47rem) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 40rem) {
-    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     header { flex-wrap: wrap; }
     .pill { margin-left: 0; }
   }
@@ -43,6 +44,7 @@
   .tile .k { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; }
   .tile .v { font-size: 1.05rem; font-weight: 600; margin-top: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tile .s { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 26rem) { .tile { padding: .7rem .6rem; } .tile .v { font-size: .875rem; } }
 
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .9rem; margin-top: .9rem; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 1.1rem 1.1rem 1.2rem; }
@@ -229,7 +231,7 @@
     </div>
   </section>
   <div id="msg" role="status"></div>
-  <footer class="brand"><a href="https://shieldled.com" target="_blank" rel="noopener">ShieldLED</a> by <svg width="110" height="30" viewBox="0 0 2848 775" fill="currentColor" role="img" aria-label="BlackShield"><path d="M826 0H17Q2 2 0 17v741q2 16 17 17h809q15-1 17-17V17q-2-15-17-17M400 400 231 568q-5 5-12 5t-12-5c-6-6-6-17 0-24l157-156-157-157a17 17 0 1 1 24-24l168 169c7 6 7 17 0 24zm223 173H455q-15-2-17-17 2-15 17-17h168q16 2 17 17-1 15-17 17m388-388h25v405h-25zm272 195q18 12 19 39v15q1 55-60 55h-75q-4 0-4-5V292q0-4 4-4h74c37 0 54 16 54 56q-1 23-12 36m-26-36c0-21-5-22-16-22h-40v45h40c11 0 16-3 16-23m7 90v-15q0-22-22-21h-41v57h41q22 1 22-21m179 21q4 0 4 4v25q0 5-4 5h-105q-5 0-5-5V292q0-4 5-4h29q4 0 4 4v163Zm178 28q1 5-4 6h-28q-5-1-5-6l-8-27h-67l-7 27q-1 5-6 6h-28q-5-1-4-6l55-190q2-5 6-5h35q5 0 6 5zm-103-59h49l-24-90Zm264 4q6 0 6 6c-2 34-20 56-57 56h-28c-39 0-58-24-58-60v-84c0-35 19-60 58-60h28c37 0 55 22 57 57q0 6-6 6h-26q-5 0-6-6c-1-18-7-23-19-23h-28q-20-1-20 26v84c0 20 6 26 20 26h28q18 2 19-22 1-6 6-6zm187 54c1 2 2 7-2 7h-34q-5 0-8-4l-50-87-15 18v68q0 5-4 5h-29q-5 0-5-5V292q0-4 5-4h29q4 0 4 4v71l54-70q3-5 7-5h34q5 1 2 7l-56 70zm101-114c32 6 67 16 67 63 0 36-19 59-58 59h-29c-37 0-55-21-57-54q0-6 6-6h25q6 0 7 6c1 16 7 20 19 20h29c14 0 20-5 20-25 0-23-11-26-30-30l-15-2c-36-7-60-23-60-59 0-33 19-54 59-54h19c37 0 55 22 57 53q1 6-5 6h-26q-6 0-7-6-1-20-19-19h-19c-14 0-21 3-21 20 0 15 1 20 23 25zm225-80q4 0 4 4v192q0 5-4 5h-30q-4 0-4-5v-78h-56v78q0 5-5 5h-29q-4 0-4-5V292q0-4 4-4h29q5 0 5 4v80h56v-80q0-4 4-4zm43 4q0-4 4-4h30q4 0 4 4v192q0 5-4 5h-30q-4 0-4-5zm190 30h-75v50h57q4 0 4 5v25q0 4-4 4h-57v49h77q3 0 4 4v25q0 5-4 5h-111q-4 0-4-5V292q0-4 4-4h109q4 0 4 4v25q0 5-4 5m149 133q4 0 4 4v25q0 5-4 5h-105q-5 0-5-5V292q0-4 5-4h29q4 0 4 4v163zm114-167c39 0 57 22 57 56v88c0 34-18 57-57 57h-76q-4 0-4-5V292q1-4 4-4zm19 144v-88c0-18-6-22-19-22h-42v133h42c13 0 19-5 19-23"/></svg></footer>
+  <footer class="brand"><a href="https://shieldled.com" target="_blank" rel="noopener noreferrer">ShieldLED</a> by <svg width="110" height="30" viewBox="0 0 2848 775" fill="currentColor" role="img" aria-label="BlackShield"><path d="M826 0H17Q2 2 0 17v741q2 16 17 17h809q15-1 17-17V17q-2-15-17-17M400 400 231 568q-5 5-12 5t-12-5c-6-6-6-17 0-24l157-156-157-157a17 17 0 1 1 24-24l168 169c7 6 7 17 0 24zm223 173H455q-15-2-17-17 2-15 17-17h168q16 2 17 17-1 15-17 17m388-388h25v405h-25zm272 195q18 12 19 39v15q1 55-60 55h-75q-4 0-4-5V292q0-4 4-4h74c37 0 54 16 54 56q-1 23-12 36m-26-36c0-21-5-22-16-22h-40v45h40c11 0 16-3 16-23m7 90v-15q0-22-22-21h-41v57h41q22 1 22-21m179 21q4 0 4 4v25q0 5-4 5h-105q-5 0-5-5V292q0-4 5-4h29q4 0 4 4v163Zm178 28q1 5-4 6h-28q-5-1-5-6l-8-27h-67l-7 27q-1 5-6 6h-28q-5-1-4-6l55-190q2-5 6-5h35q5 0 6 5zm-103-59h49l-24-90Zm264 4q6 0 6 6c-2 34-20 56-57 56h-28c-39 0-58-24-58-60v-84c0-35 19-60 58-60h28c37 0 55 22 57 57q0 6-6 6h-26q-5 0-6-6c-1-18-7-23-19-23h-28q-20-1-20 26v84c0 20 6 26 20 26h28q18 2 19-22 1-6 6-6zm187 54c1 2 2 7-2 7h-34q-5 0-8-4l-50-87-15 18v68q0 5-4 5h-29q-5 0-5-5V292q0-4 5-4h29q4 0 4 4v71l54-70q3-5 7-5h34q5 1 2 7l-56 70zm101-114c32 6 67 16 67 63 0 36-19 59-58 59h-29c-37 0-55-21-57-54q0-6 6-6h25q6 0 7 6c1 16 7 20 19 20h29c14 0 20-5 20-25 0-23-11-26-30-30l-15-2c-36-7-60-23-60-59 0-33 19-54 59-54h19c37 0 55 22 57 53q1 6-5 6h-26q-6 0-7-6-1-20-19-19h-19c-14 0-21 3-21 20 0 15 1 20 23 25zm225-80q4 0 4 4v192q0 5-4 5h-30q-4 0-4-5v-78h-56v78q0 5-5 5h-29q-4 0-4-5V292q0-4 4-4h29q5 0 5 4v80h56v-80q0-4 4-4zm43 4q0-4 4-4h30q4 0 4 4v192q0 5-4 5h-30q-4 0-4-5zm190 30h-75v50h57q4 0 4 5v25q0 4-4 4h-57v49h77q3 0 4 4v25q0 5-4 5h-111q-4 0-4-5V292q0-4 4-4h109q4 0 4 4v25q0 5-4 5m149 133q4 0 4 4v25q0 5-4 5h-105q-5 0-5-5V292q0-4 5-4h29q4 0 4 4v163zm114-167c39 0 57 22 57 56v88c0 34-18 57-57 57h-76q-4 0-4-5V292q1-4 4-4zm19 144v-88c0-18-6-22-19-22h-42v133h42c13 0 19-5 19-23"/></svg></footer>
 </main>
 <script>
 const $ = id => document.getElementById(id);
