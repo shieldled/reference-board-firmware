@@ -506,6 +506,11 @@ static esp_err_t h_factory_reset(httpd_req_t *req)
 #define SD_NAME_MAX 64
 #define SD_TMP      SD_MOUNT_POINT "/~upload.tmp"
 #define SD_OLD      SD_MOUNT_POINT "/~upload.old"
+#if CONFIG_FW_SD_ENABLE
+#define SD_MAX_BODY ((size_t)CONFIG_FW_SD_MAX_UPLOAD_KB * 1024)
+#else
+#define SD_MAX_BODY ((size_t)1024 * 1024) /* no card: every SD request gets 503 */
+#endif
 
 /* A file in the card's root: [A-Za-z0-9._-], 1-64 characters, no leading dot. */
 static bool sd_name(httpd_req_t *req, char *path, size_t cap)
@@ -612,7 +617,7 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     if (!sd_name(req, path, sizeof(path))) {
         return http_send_error(req, 400, "bad file name");
     }
-    if (req->content_len > (size_t)CONFIG_FW_SD_MAX_UPLOAD_KB * 1024) {
+    if (req->content_len > SD_MAX_BODY) {
         return http_send_error(req, 413, "file too large");
     }
     /* Into a temporary file first, so a failed upload leaves the old file. */
@@ -670,8 +675,6 @@ static esp_err_t h_sd_delete(httpd_req_t *req)
 }
 
 /* ---- server ------------------------------------------------------------ */
-
-#define SD_MAX_BODY ((size_t)CONFIG_FW_SD_MAX_UPLOAD_KB * 1024)
 
 static const http_route_t s_routes[] = {
     { "/", HTTP_GET, h_root, 0 },
