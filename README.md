@@ -28,6 +28,7 @@ network it has an HTTP API and a control page.
 
 - [Build and flash](docs/build.md)
 - [Hardware](docs/hardware.md): pins, LED outputs, button, status LED, OLED, SD card
+- [Other boards](docs/other-boards.md): running the firmware on ESP32-S3 development boards
 - [Provisioning](docs/provisioning.md)
 - [Demo effects](docs/demo-effects.md)
 - [LED output engine](docs/led-engine.md)

@@ -4,6 +4,7 @@
 |---|---|
 | [Build and flash](build.md) | Requirements, compiling with Docker or a local ESP-IDF, configuration, flashing |
 | [Hardware](hardware.md) | Pins, LED outputs, user button, status LED, OLED, SD card |
+| [Other boards](other-boards.md) | Which ESP32-S3 boards run the firmware, building and wiring for them |
 | [Provisioning](provisioning.md) | The setup network and portal, what is stored |
 | [Demo effects](demo-effects.md) | The built-in effects and their speed |
 | [LED output engine](led-engine.md) | LCD_CAM + GDMA, WS281x timing, DMA buffers |
