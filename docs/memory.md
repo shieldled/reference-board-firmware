@@ -53,7 +53,9 @@ response scratch (`SHIELDNET_MAX_RESPONSE_BODY`) are in `.bss`.
 
 Recording refuses to start (503 `not enough memory to record`) below 48 KiB
 plus the 32 KiB reserve of free internal RAM, plus 6.5 KiB on the first
-recording after boot.
+recording after boot. The check runs after the 16 KiB staging buffer (and an
+internal LZ4 state, if PSRAM was short) is allocated, so about 96 KiB must be
+free before the PUT (plus 6.5 KiB on the first recording after boot).
 
 The [frame layout](frame-layout.md) page describes what each frame buffer
 holds, byte by byte.

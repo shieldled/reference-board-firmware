@@ -39,7 +39,7 @@ static const char *TAG = "slr_rec";
 #define SIZE_LIMIT       0xF0000000ULL
 #define WRITER_STACK     6144
 #define STOP_WAIT_MS     5000
-#define FSYNC_TRIES      3
+#define IO_TRIES         4
 
 #define REASON_STOPPED   "stopped"
 #define REASON_WRITE     "write error"
@@ -138,7 +138,7 @@ typedef struct {
     int64_t  t0;
     uint64_t last_t;
     uint32_t frames;
-    uint64_t total;          /* bytes appended so far (file size once flushed) */
+    uint64_t total;          /* bytes appended so far; the file catches up at each sync */
     bool     dirty;
     int64_t  last_sync;
 } wr_t;
@@ -148,9 +148,15 @@ static bool write_all(wr_t *w)
     if (w->stage_len == 0) {
         return true;
     }
-    int64_t t = esp_timer_get_time();
-    ssize_t r = write(w->fd, w->stage, w->stage_len);
-    st_note_write_ms((uint32_t)((esp_timer_get_time() - t) / 1000));
+    ssize_t r = -1;
+    for (int i = 0; i < IO_TRIES; i++) {
+        int64_t t = esp_timer_get_time();
+        r = write(w->fd, w->stage, w->stage_len);
+        st_note_write_ms((uint32_t)((esp_timer_get_time() - t) / 1000));
+        if (r >= 0 || errno != ETIMEDOUT) {
+            break;
+        }
+    }
     if (r != (ssize_t)w->stage_len) {
         ESP_LOGE(TAG, "write failed: %d of %u (errno %d)", (int)r, (unsigned)w->stage_len, errno);
         return false;
@@ -181,7 +187,7 @@ static bool append(wr_t *w, const uint8_t *data, size_t len)
 
 static bool sync_fd(wr_t *w)
 {
-    for (int i = 0; i < FSYNC_TRIES; i++) {
+    for (int i = 0; i < IO_TRIES; i++) {
         int64_t t = esp_timer_get_time();
         int r = fsync(w->fd);
         st_note_write_ms((uint32_t)((esp_timer_get_time() - t) / 1000));
@@ -353,8 +359,8 @@ static void writer_task(void *arg)
             if (w.open) {
                 finish(&w, it.reason);
             }
-            atomic_store(&s_done_ticket, it.ticket);
             atomic_store(&s_stop_queued, false);
+            atomic_store(&s_done_ticket, it.ticket);
             xSemaphoreGive(s_stop_sem);
             break;
         }
@@ -467,7 +473,7 @@ static esp_err_t start_locked(const char *name)
     if (!sd_card_is_mounted()) {
         return ESP_ERR_NOT_FOUND;
     }
-    if (atomic_load(&s_stop_queued) || atomic_load(&s_on)) {
+    if (atomic_load(&s_stop_queued)) {
         return ESP_ERR_INVALID_STATE;
     }
     slr_files_lock();
@@ -516,9 +522,12 @@ static esp_err_t start_locked(const char *name)
         return err;
     }
 
+    const uint32_t prev_dropped = atomic_load(&s_dropped);
+    const uint32_t prev_offered = atomic_load(&s_offered);
     atomic_store(&s_dropped, 0);
     atomic_store(&s_offered, 0);
     portENTER_CRITICAL(&s_mux);
+    const slr_rec_status_t prev = s_st;
     memset(&s_st, 0, sizeof(s_st));
     strlcpy(s_st.file, file, sizeof(s_st.file));
     portEXIT_CRITICAL(&s_mux);
@@ -543,6 +552,11 @@ static esp_err_t start_locked(const char *name)
     }
     close(fd);
     remove(path);
+    portENTER_CRITICAL(&s_mux);
+    s_st = prev;
+    portEXIT_CRITICAL(&s_mux);
+    atomic_store(&s_dropped, prev_dropped);
+    atomic_store(&s_offered, prev_offered);
     slr_files_lock();
     slr_files_set_busy(SLR_USER_REC, NULL);
     slr_files_unlock();

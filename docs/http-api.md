@@ -39,7 +39,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
 | `POST /api/factory-reset` | ✓ | Erase NVS and restart in setup mode |
-| `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)) |
+| `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)); `bytes` counts bytes appended, which runs ahead of the file until the next sync |
 | `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `already recording or still stopping`), 500 (`cannot create the file`, `recording did not stop in time`), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
 | `GET /api/sd` | ✓ | `{"files":[{"name","dir","size"}],"total","free"}` |
 | `GET /api/sd/<name>` | ✓ | File download |
