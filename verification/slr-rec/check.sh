@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrRec model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=c5ce3cdd35788f6ec1b34055283fa3e401286b51
+SYNC=e392dca133453f9c0e5785c3c4d5e8608fec2633
 D=verification/slr-rec
 fail=0
 
@@ -9,8 +9,8 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/slr_rec.c d681d187b56cf16f787c3e167ca909b54c82c24a
-main/sd_card.c 2a30963318de0ed057b9a4c70e2aecce2a3f72c2
+main/slr_rec.c 903c1673c805b45adcaa7a464dbc9c3a00fe95c7
+main/sd_card.c b395a407894e04b43b81a9212097207676219970
 main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_rec.h 0fcc6b395cd9b2727df1cbb861aa5b395a0758ee
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
@@ -51,4 +51,5 @@ run P3 holds "Invariant Inv3 is violated"
 run P3t violated "Invariant Inv3t is violated"
 run P4 holds "Invariant Inv4 is violated"
 run P5 holds "Invariant Inv5 is violated"
+run P6 holds "Invariant Inv6 is violated"
 exit $rc
