@@ -27,6 +27,7 @@
 #include "net.h"
 #include "sd_card.h"
 #include "slr_files.h"
+#include "slr_play.h"
 #include "slr_rec.h"
 #include "sn_server.h"
 
@@ -93,6 +94,27 @@ static cJSON *record_json(bool with_name)
     return o;
 }
 
+static cJSON *playback_json(bool full)
+{
+    slr_play_status_t p;
+    slr_play_get(&p);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "on", p.on);
+    if (full) {
+        cJSON_AddStringToObject(o, "file", p.file);
+        cJSON_AddBoolToObject(o, "loop", p.loop);
+    }
+    cJSON_AddNumberToObject(o, "frames", p.frames);
+    cJSON_AddNumberToObject(o, "loops", p.loops);
+    cJSON_AddStringToObject(o, "reason", p.reason);
+    if (full) {
+        fw_settings_t s;
+        config_get(&s);
+        cJSON_AddStringToObject(o, "autoplay", s.autoplay);
+    }
+    return o;
+}
+
 static esp_err_t h_status(httpd_req_t *req)
 {
     sn_server_info_t sn;
@@ -145,6 +167,7 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON *sd = cJSON_AddObjectToObject(o, "sd");
     cJSON_AddBoolToObject(sd, "mounted", sd_card_is_mounted());
     cJSON_AddItemToObject(o, "record", record_json(false));
+    cJSON_AddItemToObject(o, "playback", playback_json(false));
     return http_send_json(req, 200, o);
 }
 
@@ -335,6 +358,9 @@ static esp_err_t h_config_put(httpd_req_t *req)
     if (r.geometry_changed && !slr_rec_stop_reason("layout changed")) {
         ESP_LOGW(TAG, "recording did not stop on a layout change");
     }
+    if (r.geometry_changed && !slr_play_stop_reason("layout changed")) {
+        ESP_LOGW(TAG, "playback did not stop on a layout change");
+    }
     leds_set_layout(s.rgbw, s.leds);
     leds_set_brightness(s.brightness);
     sn_server_set_label(s.label);
@@ -387,6 +413,14 @@ static bool apply_demo(fw_settings_t *s, void *arg)
     return true;
 }
 
+/* Live demo changes with the saved one, under the config lock. */
+static void apply_demo_live(const fw_settings_t *s, void *arg)
+{
+    (void)arg;
+    leds_set_effect((effect_t)s->effect, s->speed);
+    leds_set_demo(s->demo);
+}
+
 static esp_err_t h_demo_put(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
@@ -397,7 +431,7 @@ static esp_err_t h_demo_put(httpd_req_t *req)
         return http_rejected(req);
     }
     fw_settings_t s;
-    esp_err_t err = config_update(apply_demo, body, &s);
+    esp_err_t err = config_update_apply(apply_demo, apply_demo_live, body, &s);
     cJSON_Delete(body);
     if (err == ESP_ERR_INVALID_ARG) {
         return http_send_error(req, 400, "on: boolean, effect: 0-15, speed: 20-200");
@@ -405,8 +439,9 @@ static esp_err_t h_demo_put(httpd_req_t *req)
     if (err != ESP_OK) {
         return http_send_error(req, 500, "saving failed");
     }
-    leds_set_effect((effect_t)s.effect, s.speed);
-    leds_set_demo(s.demo);
+    if (s.demo) {
+        slr_play_stop_reason("demo");
+    }
     return http_send_json(req, 200, demo_json());
 }
 
@@ -770,7 +805,7 @@ static esp_err_t h_record_put(httpd_req_t *req)
         case ESP_ERR_NO_MEM:
             return http_send_error(req, 503, "not enough memory to record");
         case ESP_ERR_INVALID_STATE:
-            return http_send_error(req, 409, "already recording or still stopping");
+            return http_send_error(req, 409, "busy: recording or playback in progress");
         case ESP_ERR_NOT_FINISHED:
             return http_send_error(req, 409, "file exists or in use");
         default:
@@ -783,6 +818,106 @@ static esp_err_t h_record_put(httpd_req_t *req)
         }
     }
     return http_send_json(req, 200, record_json(true));
+}
+
+/* ---- playback ---------------------------------------------------------- */
+
+static esp_err_t h_playback_get(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return http_rejected(req);
+    }
+    return http_send_json(req, 200, playback_json(true));
+}
+
+static bool set_autoplay(fw_settings_t *s, void *arg)
+{
+    strlcpy(s->autoplay, (const char *)arg, sizeof(s->autoplay));
+    return true;
+}
+
+/* PUT /api/playback {"on": bool, "name": "<name>.slr", "loop": bool, "autoplay": "<name>.slr" or ""} */
+static esp_err_t h_playback_put(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return http_rejected(req);
+    }
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return http_rejected(req);
+    }
+    const cJSON *on = cJSON_GetObjectItemCaseSensitive(body, "on");
+    const cJSON *name = cJSON_GetObjectItemCaseSensitive(body, "name");
+    const cJSON *loop = cJSON_GetObjectItemCaseSensitive(body, "loop");
+    const cJSON *autoplay = cJSON_GetObjectItemCaseSensitive(body, "autoplay");
+    if ((on != NULL && !cJSON_IsBool(on)) || (name != NULL && !cJSON_IsString(name)) ||
+        (loop != NULL && !cJSON_IsBool(loop)) || (autoplay != NULL && !cJSON_IsString(autoplay))) {
+        cJSON_Delete(body);
+        return http_send_error(req, 400, "on: boolean, name: <name>.slr, loop: boolean, autoplay: <name>.slr or \"\"");
+    }
+    const bool start = cJSON_IsTrue(on);
+    if (start && name == NULL) {
+        cJSON_Delete(body);
+        return http_send_error(req, 400, "name: <name>.slr");
+    }
+    if (autoplay != NULL && autoplay->valuestring[0] != '\0' && !slr_name_valid(autoplay->valuestring)) {
+        cJSON_Delete(body);
+        return http_send_error(req, 400, "bad autoplay name");
+    }
+    if (start && !slr_name_valid(name->valuestring)) {
+        cJSON_Delete(body);
+        return http_send_error(req, 400, "bad file name");
+    }
+    char file[65] = "", auto_name[65] = "";
+    if (name != NULL) {
+        strlcpy(file, name->valuestring, sizeof(file));
+    }
+    if (autoplay != NULL) {
+        strlcpy(auto_name, autoplay->valuestring, sizeof(auto_name));
+    }
+    const bool has_autoplay = autoplay != NULL;
+    const bool want_loop = loop == NULL || cJSON_IsTrue(loop);
+    const bool has_on = on != NULL;
+    cJSON_Delete(body);
+
+    if (has_autoplay && config_update(set_autoplay, auto_name, NULL) != ESP_OK) {
+        return http_send_error(req, 500, "saving failed");
+    }
+    if (start) {
+        if (!sd_card_is_mounted()) {
+            return http_send_error(req, 503, "no SD card");
+        }
+        slr_layout_t got = { 0 };
+        switch (slr_play_start(file, want_loop, &got)) {
+        case ESP_OK:
+            break;
+        case ESP_ERR_NOT_SUPPORTED:
+            return http_send_error(req, 503, "playback unavailable");
+        case ESP_ERR_INVALID_ARG:
+            return http_send_error(req, 400, "bad file name");
+        case ESP_ERR_NOT_FOUND:
+            return http_send_error(req, sd_card_is_mounted() ? 404 : 503,
+                                   sd_card_is_mounted() ? "no such file" : "no SD card");
+        case ESP_ERR_INVALID_STATE:
+            return http_send_error(req, 409, "recording in progress");
+        case ESP_ERR_INVALID_SIZE: {
+            char msg[96];
+            snprintf(msg, sizeof(msg), "recording is for %u x %u %s, the strips are %d x %u %s",
+                     (unsigned)got.strips, (unsigned)got.leds, got.rgbw ? "RGBW" : "RGB",
+                     BOARD_STRIP_COUNT, (unsigned)leds_get_count(), leds_get_rgbw() ? "RGBW" : "RGB");
+            return http_send_error(req, 409, msg);
+        }
+        case ESP_ERR_INVALID_RESPONSE:
+            return http_send_error(req, 400, "not a playable .slr file");
+        case ESP_ERR_NO_MEM:
+            return http_send_error(req, 503, "not enough memory to play");
+        default:
+            return http_send_error(req, 500, "player not responding");
+        }
+    } else if (has_on && !slr_play_stop()) {
+        return http_send_error(req, 500, "player not responding");
+    }
+    return http_send_json(req, 200, playback_json(true));
 }
 
 /* ---- server ------------------------------------------------------------ */
@@ -805,6 +940,8 @@ static const http_route_t s_routes[] = {
     { "/api/factory-reset", HTTP_POST, h_factory_reset, 0 },
     { "/api/record", HTTP_GET, h_record_get, 0 },
     { "/api/record", HTTP_PUT, h_record_put, HTTP_JSON_MAX },
+    { "/api/playback", HTTP_GET, h_playback_get, 0 },
+    { "/api/playback", HTTP_PUT, h_playback_put, HTTP_JSON_MAX },
     { "/api/sd", HTTP_GET, h_sd_list, 0 },
     { SD_PREFIX "*", HTTP_GET, h_sd_get, 0 },
     { SD_PREFIX "*", HTTP_PUT, h_sd_put, SD_MAX_BODY },

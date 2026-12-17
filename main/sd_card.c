@@ -15,6 +15,7 @@
 #include "sdmmc_cmd.h"
 
 #include "board.h"
+#include "slr_play.h"
 #include "slr_rec.h"
 
 static const char *TAG = "sd";
@@ -107,8 +108,10 @@ void sd_card_unmount(void)
         }
         return;
     }
-    if (!slr_rec_stop()) {
-        ESP_LOGW(TAG, "recording did not stop; not unmounting");
+    bool p = slr_play_stop();
+    bool r = slr_rec_stop();
+    if (!p || !r) {
+        ESP_LOGW(TAG, "SD file still open; not unmounting");
         atomic_store(&s_state, SD_UNMOUNTED);
         return;
     }

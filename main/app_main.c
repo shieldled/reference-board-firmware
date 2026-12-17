@@ -22,6 +22,7 @@
 #include "portal.h"
 #include "sd_card.h"
 #include "slr_files.h"
+#include "slr_play.h"
 #include "slr_rec.h"
 #include "sn_server.h"
 #include "status_led.h"
@@ -81,6 +82,20 @@ void app_main(void)
     /* After Wi-Fi has started, so the recorder takes its memory second. */
     if (err == ESP_OK && config_is_provisioned() && slr_rec_init() != ESP_OK) {
         ESP_LOGW(TAG, "recording unavailable");
+    }
+    /* Also in setup mode: the button plays. */
+    if (err == ESP_OK && slr_play_init() != ESP_OK) {
+        ESP_LOGW(TAG, "playback unavailable");
+    } else if (err == ESP_OK && s.autoplay[0] != '\0') {
+        if (!sd_card_is_mounted()) {
+            ESP_LOGI(TAG, "autoplay skipped: no SD card");
+        } else if (s.demo) {
+            ESP_LOGI(TAG, "autoplay skipped: demo mode is on");
+        } else if (slr_play_crash_guard()) {
+            ESP_LOGW(TAG, "autoplay skipped: 3 crashes while playing");
+        } else if (slr_play_start(s.autoplay, true, NULL) != ESP_OK) {
+            ESP_LOGW(TAG, "autoplay of %s failed", s.autoplay);
+        }
     }
 #endif
 

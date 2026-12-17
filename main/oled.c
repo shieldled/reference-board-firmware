@@ -192,7 +192,11 @@ static void render(uint32_t fps)
             line(4, "Client: none");
         }
         line(5, "4x%u %s br %u", l.leds, l.rgbw ? "RGBW" : "RGB", l.brightness);
-        line(6, "Demo: %s", l.demo ? effects_name(l.effect) : "off");
+        if (l.playback) {
+            line(6, "Play: on");
+        } else {
+            line(6, "Demo: %s", l.demo ? effects_name(l.effect) : "off");
+        }
         if (!l.output_enabled) {
             line(7, "Output disabled");
         }

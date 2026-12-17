@@ -505,7 +505,7 @@ static esp_err_t start_locked(const char *name)
         snprintf(path, sizeof(path), SD_MOUNT_POINT "/%s", file);
         struct stat st;
         slr_files_lock();
-        if (slr_files_user_busy(SLR_USER_REC)) {
+        if (slr_files_user_busy(SLR_USER_REC) || slr_files_user_busy(SLR_USER_PLAY)) {
             err = ESP_ERR_INVALID_STATE;
         } else if (slr_files_busy(path) || stat(path, &st) == 0) {
             err = ESP_ERR_NOT_FINISHED;

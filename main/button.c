@@ -13,6 +13,7 @@
 #include "config.h"
 #include "leds.h"
 #include "sd_card.h"
+#include "slr_play.h"
 #include "status_led.h"
 
 static const char *TAG = "button";
@@ -34,12 +35,20 @@ static bool flip_demo(fw_settings_t *s, void *arg)
     return true;
 }
 
+static void flip_demo_live(const fw_settings_t *s, void *arg)
+{
+    (void)arg;
+    leds_set_effect((effect_t)s->effect, s->speed);
+    leds_set_demo(s->demo);
+}
+
 static void toggle_demo(void)
 {
     fw_settings_t s;
-    config_update(flip_demo, NULL, &s);
-    leds_set_effect((effect_t)s.effect, s.speed);
-    leds_set_demo(s.demo);
+    config_update_apply(flip_demo, flip_demo_live, NULL, &s);
+    if (s.demo) {
+        slr_play_stop_reason("demo");
+    }
     ESP_LOGI(TAG, "demo mode %s", s.demo ? "on" : "off");
 }
 
@@ -71,6 +80,10 @@ static void button_task(void *arg)
                     esp_restart();
                 } else if (held < SHORT_MAX_MS) {
                     toggle_demo();
+                } else if (held < RESET_HOLD_MS) {
+                    slr_play_toggle_default();
+                    ESP_LOGI(TAG, "stack high-water mark %u bytes",
+                             (unsigned)uxTaskGetStackHighWaterMark(NULL));
                 }
             } else {
                 armed = true;
