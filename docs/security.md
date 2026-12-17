@@ -171,4 +171,6 @@ the others are configuration, tooling or testing.
   setup network password for the label.
 - [ ] **SD card.** FAT can be corrupted by a power cut during a write. If the
   card holds anything important, write files only when needed and test pulling
-  the power mid-upload.
+  the power mid-upload. Recording writes the card every second for as long as it
+  runs: test pulling the power while recording too, and keep a backup of what
+  matters on the card.

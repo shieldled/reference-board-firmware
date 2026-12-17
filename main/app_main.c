@@ -21,6 +21,8 @@
 #include "oled.h"
 #include "portal.h"
 #include "sd_card.h"
+#include "slr_files.h"
+#include "slr_rec.h"
 #include "sn_server.h"
 #include "status_led.h"
 
@@ -60,6 +62,8 @@ void app_main(void)
     ESP_ERROR_CHECK(status_led_start());
     ESP_ERROR_CHECK(button_start());
 
+    slr_files_init();
+
 #if CONFIG_FW_SD_ENABLE
     esp_err_t err = sd_card_init();
     if (err != ESP_OK && err != ESP_ERR_NOT_FOUND) {
@@ -72,6 +76,13 @@ void app_main(void)
     } else {
         provisioning_mode();
     }
+
+#if CONFIG_FW_SD_ENABLE
+    /* After Wi-Fi has started, so the recorder takes its memory second. */
+    if (err == ESP_OK && config_is_provisioned() && slr_rec_init() != ESP_OK) {
+        ESP_LOGW(TAG, "recording unavailable");
+    }
+#endif
 
 #if CONFIG_FW_OLED_ENABLE
     if (oled_start() != ESP_OK) {

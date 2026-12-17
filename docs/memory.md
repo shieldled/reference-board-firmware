@@ -46,7 +46,14 @@ response scratch (`SHIELDNET_MAX_RESPONSE_BODY`) are in `.bss`.
 | Wi-Fi RX buffers | 16 static + up to 64 dynamic | PSRAM | `sdkconfig.defaults` |
 | lwIP UDP mailbox | 64 datagrams | pbufs in PSRAM | `CONFIG_LWIP_UDP_RECVMBOX_SIZE` |
 | Argon2id work area (login, password change) | 64 KiB, while hashing | PSRAM (above 16 KiB) | libsodium |
+| Recorder slots and encode buffer (`slr_rec`) | 24 × 16 KiB + ≈ 16.1 KiB, allocated on the first recording and kept until reboot | PSRAM | `main/slr_rec.c` |
+| Recorder LZ4 state (while recording) | 16 KiB | PSRAM (internal if PSRAM is short) | `main/slr_rec.c` |
+| Recorder staging (while recording) | 16 KiB | internal, DMA-capable | `main/slr_rec.c` |
 | Wi-Fi scan results (setup portal) | 20 records | internal | `main/portal.c` |
+
+Recording refuses to start (503 `not enough memory to record`) below 48 KiB
+plus the 32 KiB reserve of free internal RAM, plus 6.5 KiB on the first
+recording after boot.
 
 The [frame layout](frame-layout.md) page describes what each frame buffer
 holds, byte by byte.
@@ -63,6 +70,7 @@ holds, byte by byte.
 | `httpd` | 16 KiB | 5 | `http_api.c` / `portal.c` | HTTP API or setup portal (Argon2id needs more than 8 KiB) |
 | `dns_server` | 4 KiB | 5 | `portal.c` | Captive DNS, setup mode only |
 | `button` | 4 KiB | 5 | `button.c` | Button debounce and actions |
+| `slr_rec` | 6144 B | 4 | `slr_rec.c` | Writes the recording to the SD card; created on the first recording and kept until reboot |
 | `status_led` | 3 KiB | 2 | `status_led.c` | Status LED patterns |
 | `oled` | 4 KiB | 2 | `oled.c` | Display refresh, if a display is found |
 | `tiT` (lwIP) | 3 KiB | 18 | ESP-IDF | TCP/IP stack |

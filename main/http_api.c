@@ -26,6 +26,8 @@
 #include "leds.h"
 #include "net.h"
 #include "sd_card.h"
+#include "slr_files.h"
+#include "slr_rec.h"
 #include "sn_server.h"
 
 static const char *TAG = "api";
@@ -69,6 +71,26 @@ static esp_err_t h_info(httpd_req_t *req)
     cJSON_AddNumberToObject(max, "rgb", BOARD_MAX_LEDS_RGB);
     cJSON_AddNumberToObject(max, "rgbw", BOARD_MAX_LEDS_RGBW);
     return http_send_json(req, 200, o);
+}
+
+static cJSON *record_json(bool with_name)
+{
+    slr_rec_status_t r;
+    slr_rec_get(&r);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "on", r.on);
+    if (with_name) {
+        cJSON_AddStringToObject(o, "file", r.file);
+    }
+    cJSON_AddNumberToObject(o, "frames", r.frames);
+    cJSON_AddNumberToObject(o, "dropped", r.dropped);
+    cJSON_AddNumberToObject(o, "discarded", r.discarded);
+    cJSON_AddNumberToObject(o, "offered", r.offered);
+    cJSON_AddNumberToObject(o, "free_slots", r.free_slots);
+    cJSON_AddNumberToObject(o, "max_write_ms", r.max_write_ms);
+    cJSON_AddNumberToObject(o, "bytes", (double)r.bytes);
+    cJSON_AddStringToObject(o, "reason", r.reason);
+    return o;
 }
 
 static esp_err_t h_status(httpd_req_t *req)
@@ -122,6 +144,7 @@ static esp_err_t h_status(httpd_req_t *req)
 
     cJSON *sd = cJSON_AddObjectToObject(o, "sd");
     cJSON_AddBoolToObject(sd, "mounted", sd_card_is_mounted());
+    cJSON_AddItemToObject(o, "record", record_json(false));
     return http_send_json(req, 200, o);
 }
 
@@ -308,6 +331,9 @@ static esp_err_t h_config_put(httpd_req_t *req)
     }
     if (err != ESP_OK) {
         return http_send_error(req, 500, "saving failed");
+    }
+    if (r.geometry_changed && !slr_rec_stop_reason("layout changed")) {
+        ESP_LOGW(TAG, "recording did not stop on a layout change");
     }
     leds_set_layout(s.rgbw, s.leds);
     leds_set_brightness(s.brightness);
@@ -620,6 +646,12 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     if (req->content_len > SD_MAX_BODY) {
         return http_send_error(req, 413, "file too large");
     }
+    slr_files_lock();
+    bool in_use = slr_files_busy(path);
+    slr_files_unlock();
+    if (in_use) {
+        return http_send_error(req, 409, "file in use");
+    }
     /* Into a temporary file first, so a failed upload leaves the old file. */
     FILE *f = fopen(SD_TMP, "wb");
     if (f == NULL) {
@@ -643,6 +675,12 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     }
     /* FAT rename does not overwrite: move the old file aside first, and put
      * it back if the new one cannot take its name. */
+    slr_files_lock();
+    if (slr_files_busy(path)) {
+        remove(SD_TMP);
+        slr_files_unlock();
+        return http_send_error(req, 409, "file in use");
+    }
     remove(SD_OLD);
     bool had_old = rename(path, SD_OLD) == 0;
     if (rename(SD_TMP, path) != 0) {
@@ -650,9 +688,11 @@ static esp_err_t h_sd_put(httpd_req_t *req)
             rename(SD_OLD, path);
         }
         remove(SD_TMP);
+        slr_files_unlock();
         return http_send_error(req, 500, "rename failed");
     }
     remove(SD_OLD);
+    slr_files_unlock();
     cJSON *o = cJSON_CreateObject();
     cJSON_AddBoolToObject(o, "ok", true);
     cJSON_AddNumberToObject(o, "bytes", (double)req->content_len);
@@ -668,10 +708,81 @@ static esp_err_t h_sd_delete(httpd_req_t *req)
     if (!sd_name(req, path, sizeof(path))) {
         return http_send_error(req, 400, "bad file name");
     }
-    if (remove(path) != 0) {
+    slr_files_lock();
+    if (slr_files_busy(path)) {
+        slr_files_unlock();
+        return http_send_error(req, 409, "file in use");
+    }
+    int rc = remove(path);
+    slr_files_unlock();
+    if (rc != 0) {
         return http_send_error(req, 404, "no such file");
     }
     return http_send_ok(req);
+}
+
+/* ---- recording --------------------------------------------------------- */
+
+static esp_err_t h_record_get(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return http_rejected(req);
+    }
+    return http_send_json(req, 200, record_json(true));
+}
+
+/* PUT /api/record {"on": bool, "name": "<name>.slr"?} */
+static esp_err_t h_record_put(httpd_req_t *req)
+{
+    if (!http_require_auth(req)) {
+        return http_rejected(req);
+    }
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return http_rejected(req);
+    }
+    const cJSON *on = cJSON_GetObjectItemCaseSensitive(body, "on");
+    const cJSON *name = cJSON_GetObjectItemCaseSensitive(body, "name");
+    if (!cJSON_IsBool(on) || (name != NULL && !cJSON_IsString(name))) {
+        cJSON_Delete(body);
+        return http_send_error(req, 400, "on: boolean, name: <name>.slr");
+    }
+    if (cJSON_IsTrue(on)) {
+        if (!sd_card_is_mounted()) {
+            cJSON_Delete(body);
+            return http_send_error(req, 503, "no SD card");
+        }
+        if (leds_get_demo()) {
+            cJSON_Delete(body);
+            return http_send_error(req, 409, "demo mode is on");
+        }
+        esp_err_t err = slr_rec_start(name != NULL ? name->valuestring : NULL);
+        cJSON_Delete(body);
+        switch (err) {
+        case ESP_OK:
+            break;
+        case ESP_ERR_NOT_SUPPORTED:
+            return http_send_error(req, 503, "recording unavailable");
+        case ESP_ERR_INVALID_ARG:
+            return http_send_error(req, 400, "bad file name");
+        case ESP_ERR_NOT_FOUND:
+            return http_send_error(req, 503, "no SD card");
+        case ESP_ERR_NO_MEM:
+            return http_send_error(req, 503, "not enough memory to record");
+        case ESP_ERR_INVALID_STATE:
+            return http_send_error(req, 409, "already recording or still stopping");
+        case ESP_ERR_NOT_FINISHED:
+            return http_send_error(req, 409, "file exists or in use");
+        default:
+            return http_send_error(req, 500, "cannot create the file");
+        }
+    } else {
+        cJSON_Delete(body);
+        if (!slr_rec_stop()) {
+            return http_send_error(req, 500, "recording did not stop in time");
+        }
+    }
+    return http_send_json(req, 200, record_json(true));
 }
 
 /* ---- server ------------------------------------------------------------ */
@@ -692,6 +803,8 @@ static const http_route_t s_routes[] = {
     { "/api/password", HTTP_PUT, h_password, HTTP_JSON_MAX },
     { "/api/reboot", HTTP_POST, h_reboot, 0 },
     { "/api/factory-reset", HTTP_POST, h_factory_reset, 0 },
+    { "/api/record", HTTP_GET, h_record_get, 0 },
+    { "/api/record", HTTP_PUT, h_record_put, HTTP_JSON_MAX },
     { "/api/sd", HTTP_GET, h_sd_list, 0 },
     { SD_PREFIX "*", HTTP_GET, h_sd_get, 0 },
     { SD_PREFIX "*", HTTP_PUT, h_sd_put, SD_MAX_BODY },

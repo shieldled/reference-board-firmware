@@ -246,6 +246,7 @@ void http_schedule_reboot(int ms)
     if (t == NULL) {
         const esp_timer_create_args_t args = { .callback = reboot_cb, .name = "reboot" };
         if (esp_timer_create(&args, &t) != ESP_OK) {
+            sd_card_unmount();
             esp_restart();
         }
     }

@@ -26,7 +26,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 |---|---|---|
 | `GET /` | – | Control page |
 | `GET /api/info` | – | firmware, device_id, hostname, label, mDNS service and instance, port, caps, envelope, `max_leds` per type |
-| `GET /api/status` | – | Wi-Fi, IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD |
+| `GET /api/status` | – | Wi-Fi, IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name) |
 | `GET /api/effects` | – | `{"effects":[{"id","name"}],"speed_min","speed_max"}` |
 | `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
 | `POST /api/logout` | ✓ | Ends this token |
@@ -39,6 +39,8 @@ to 5 minutes. The same throttle applies to the current-password check in
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
 | `POST /api/factory-reset` | ✓ | Erase NVS and restart in setup mode |
+| `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)) |
+| `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `already recording or still stopping`), 500 (`cannot create the file`, `recording did not stop in time`), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
 | `GET /api/sd` | ✓ | `{"files":[{"name","dir","size"}],"total","free"}` |
 | `GET /api/sd/<name>` | ✓ | File download |
 | `PUT /api/sd/<name>` | ✓ | Raw body upload (written to a temporary file, then renamed). Limit `CONFIG_FW_SD_MAX_UPLOAD_KB` |
@@ -46,7 +48,9 @@ to 5 minutes. The same throttle applies to the current-password check in
 
 SD file names must be 1–64 characters of `[A-Za-z0-9._-]` with no leading dot,
 and only the card's root directory is reachable. Without a card, these calls
-answer 503.
+answer 503. `DELETE` and `PUT /api/sd/<name>` answer 409 `file in use` for a
+file being recorded (in any letter case); downloading it while it records
+returns the data up to its last sync (about a second behind).
 
 ```sh
 T=$(curl -s -X POST http://shieldled-xxxxxxxxxxxx.local/api/login \

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "sd_card.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 
 #include "freertos/FreeRTOS.h"
@@ -14,13 +15,17 @@
 #include "sdmmc_cmd.h"
 
 #include "board.h"
+#include "slr_rec.h"
 
 static const char *TAG = "sd";
 
 #define POWER_SETTLE_MS 100
 
 static sdmmc_card_t *s_card;
-static bool s_mounted;
+#define SD_MOUNTED   0
+#define SD_CLOSING   1
+#define SD_UNMOUNTED 2
+static atomic_int s_state = SD_UNMOUNTED;
 
 static void power(bool on)
 {
@@ -67,7 +72,7 @@ static esp_err_t mount(int width)
 
 esp_err_t sd_card_init(void)
 {
-    if (s_mounted) {
+    if (atomic_load(&s_state) == SD_MOUNTED) {
         return ESP_OK;
     }
     if (!card_present()) {
@@ -87,7 +92,7 @@ esp_err_t sd_card_init(void)
         ESP_LOGE(TAG, "mount failed: %s", esp_err_to_name(err));
         return err;
     }
-    s_mounted = true;
+    atomic_store(&s_state, SD_MOUNTED);
     ESP_LOGI(TAG, "mounted at %s", SD_MOUNT_POINT);
     sdmmc_card_print_info(stdout, s_card);
     return ESP_OK;
@@ -95,20 +100,30 @@ esp_err_t sd_card_init(void)
 
 void sd_card_unmount(void)
 {
-    if (s_mounted) {
-        s_mounted = false;
-        esp_vfs_fat_sdcard_unmount(SD_MOUNT_POINT, s_card);
-        s_card = NULL;
+    int exp = SD_MOUNTED;
+    if (!atomic_compare_exchange_strong(&s_state, &exp, SD_CLOSING)) {
+        for (int i = 0; i < 3000 && atomic_load(&s_state) == SD_CLOSING; i++) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+        }
+        return;
     }
+    if (!slr_rec_stop()) {
+        ESP_LOGW(TAG, "recording did not stop; not unmounting");
+        atomic_store(&s_state, SD_UNMOUNTED);
+        return;
+    }
+    esp_vfs_fat_sdcard_unmount(SD_MOUNT_POINT, s_card);
+    s_card = NULL;
+    atomic_store(&s_state, SD_UNMOUNTED);
 }
 
 bool sd_card_is_mounted(void)
 {
-    return s_mounted;
+    return atomic_load(&s_state) == SD_MOUNTED;
 }
 
 esp_err_t sd_card_space(uint64_t *total, uint64_t *free_bytes)
 {
-    ESP_RETURN_ON_FALSE(s_mounted, ESP_ERR_INVALID_STATE, TAG, "not mounted");
+    ESP_RETURN_ON_FALSE(atomic_load(&s_state) == SD_MOUNTED, ESP_ERR_INVALID_STATE, TAG, "not mounted");
     return esp_vfs_fat_info(SD_MOUNT_POINT, total, free_bytes);
 }

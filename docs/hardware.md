@@ -103,5 +103,13 @@ cards with the board off. Files in the card's root can be listed, downloaded,
 uploaded and deleted from the control page or the API (`/api/sd`). Names are
 1–64 characters of `A–Z a–z 0–9 . _ -`; files with other names are listed but
 cannot be fetched or deleted. Uploads are limited to
-`CONFIG_FW_SD_MAX_UPLOAD_KB` (1 MiB by default). The firmware does not read the
-files itself.
+`CONFIG_FW_SD_MAX_UPLOAD_KB` (1 MiB by default). The firmware writes `.slr`
+recordings of the controller's pixel frames (`PUT /api/record`, format in
+[slr-format.md](slr-format.md)); it does not read other files. After a power
+cut the recording up to its last sync (about a second) is normally readable,
+but a cut during a write can still damage the FAT or other files. A
+controller's SET_BRIGHTNESS and SET_OUTPUT are not recorded. Deleting or
+replacing a large file while recording can make the recorder drop frames.
+Recording is not yet verified on quad-PSRAM boards. Pixels the board showed
+before the first recorded frame are not recorded, so a recording that starts
+in a stream of partial frames plays back with the untouched tail black.

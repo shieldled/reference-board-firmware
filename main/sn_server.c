@@ -45,6 +45,7 @@
 #include "config.h"
 #include "leds.h"
 #include "net.h"
+#include "slr_rec.h"
 
 static const char *TAG = "sn";
 
@@ -142,6 +143,7 @@ static bool op_publish(void *ctx, const uint8_t *px, int num_pixels, int64_t fra
     if (leds_get_demo() || !leds_publish(px, num_pixels)) {
         return false;
     }
+    slr_rec_push(px, num_pixels);
     count(&s_frames);
     return true;
 }
