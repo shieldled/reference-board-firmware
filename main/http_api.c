@@ -591,23 +591,21 @@ static bool sd_name(httpd_req_t *req, char *path, size_t cap)
     return true;
 }
 
+/* On true, the caller must sd_card_release(). */
 static bool sd_ready(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {  /* also refuses once a restart is pending */
         return false;
     }
-    if (!sd_card_is_mounted()) {
+    if (!sd_card_acquire()) {
         http_send_error(req, 503, "no SD card");
         return false;
     }
     return true;
 }
 
-static esp_err_t h_sd_list(httpd_req_t *req)
+static esp_err_t sd_list(httpd_req_t *req)
 {
-    if (!sd_ready(req)) {
-        return http_rejected(req);
-    }
     DIR *dir = opendir(SD_MOUNT_POINT);
     if (dir == NULL) {
         return http_send_error(req, 500, "cannot read the card");
@@ -615,7 +613,7 @@ static esp_err_t h_sd_list(httpd_req_t *req)
     cJSON *arr = cJSON_CreateArray();
     struct dirent *e;
     char path[sizeof(SD_MOUNT_POINT) + 1 + 256];
-    while ((e = readdir(dir)) != NULL) {
+    while (sd_card_is_mounted() && (e = readdir(dir)) != NULL) {
         if (e->d_name[0] == '~' || e->d_name[0] == '.') {
             continue;
         }
@@ -631,6 +629,10 @@ static esp_err_t h_sd_list(httpd_req_t *req)
         cJSON_AddItemToArray(arr, f);
     }
     closedir(dir);
+    if (!sd_card_is_mounted()) {
+        cJSON_Delete(arr);
+        return http_send_error(req, 503, "no SD card");
+    }
     cJSON *o = cJSON_CreateObject();
     cJSON_AddItemToObject(o, "files", arr);
     uint64_t total = 0, free_b = 0;
@@ -641,11 +643,18 @@ static esp_err_t h_sd_list(httpd_req_t *req)
     return http_send_json(req, 200, o);
 }
 
-static esp_err_t h_sd_get(httpd_req_t *req)
+static esp_err_t h_sd_list(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
         return http_rejected(req);
     }
+    esp_err_t err = sd_list(req);
+    sd_card_release();
+    return err;
+}
+
+static esp_err_t sd_get(httpd_req_t *req)
+{
     char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
     if (!sd_name(req, path, sizeof(path))) {
         return http_send_error(req, 400, "bad file name");
@@ -660,7 +669,10 @@ static esp_err_t h_sd_get(httpd_req_t *req)
     size_t n;
     esp_err_t err = ESP_OK;
     while (err == ESP_OK && (n = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-        err = httpd_resp_send_chunk(req, chunk, n);
+        err = sd_card_is_mounted() ? httpd_resp_send_chunk(req, chunk, n) : ESP_FAIL;
+    }
+    if (err == ESP_OK && ferror(f)) {
+        err = ESP_FAIL;
     }
     fclose(f);
     if (err == ESP_OK) {
@@ -669,11 +681,18 @@ static esp_err_t h_sd_get(httpd_req_t *req)
     return err;
 }
 
-static esp_err_t h_sd_put(httpd_req_t *req)
+static esp_err_t h_sd_get(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
         return http_rejected(req);
     }
+    esp_err_t err = sd_get(req);
+    sd_card_release();
+    return err;
+}
+
+static esp_err_t sd_put(httpd_req_t *req)
+{
     char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
     if (!sd_name(req, path, sizeof(path))) {
         return http_send_error(req, 400, "bad file name");
@@ -697,8 +716,12 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     const int64_t deadline = http_body_deadline(req);
     bool ok = true;
     while (ok && left > 0) {
-        int r = http_recv(req, chunk, left < sizeof(chunk) ? left : sizeof(chunk), deadline);
-        ok = r > 0 && fwrite(chunk, 1, (size_t)r, f) == (size_t)r;
+        size_t want = left < sizeof(chunk) ? left : sizeof(chunk);
+        int r;
+        do {
+            r = esp_timer_get_time() < deadline ? httpd_req_recv(req, chunk, want) : HTTPD_SOCK_ERR_TIMEOUT;
+        } while (r == HTTPD_SOCK_ERR_TIMEOUT && sd_card_is_mounted() && esp_timer_get_time() < deadline);
+        ok = r > 0 && sd_card_is_mounted() && fwrite(chunk, 1, (size_t)r, f) == (size_t)r;
         if (ok) {
             left -= (size_t)r;
         }
@@ -707,6 +730,10 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     if (!ok) {
         remove(SD_TMP);
         return http_send_error(req, 500, "upload failed");
+    }
+    if (!sd_card_is_mounted()) {
+        remove(SD_TMP);
+        return http_send_error(req, 503, "no SD card");
     }
     /* FAT rename does not overwrite: move the old file aside first, and put
      * it back if the new one cannot take its name. */
@@ -734,11 +761,18 @@ static esp_err_t h_sd_put(httpd_req_t *req)
     return http_send_json(req, 200, o);
 }
 
-static esp_err_t h_sd_delete(httpd_req_t *req)
+static esp_err_t h_sd_put(httpd_req_t *req)
 {
     if (!sd_ready(req)) {
         return http_rejected(req);
     }
+    esp_err_t err = sd_put(req);
+    sd_card_release();
+    return err;
+}
+
+static esp_err_t sd_delete(httpd_req_t *req)
+{
     char path[sizeof(SD_MOUNT_POINT) + 2 + SD_NAME_MAX];
     if (!sd_name(req, path, sizeof(path))) {
         return http_send_error(req, 400, "bad file name");
@@ -754,6 +788,16 @@ static esp_err_t h_sd_delete(httpd_req_t *req)
         return http_send_error(req, 404, "no such file");
     }
     return http_send_ok(req);
+}
+
+static esp_err_t h_sd_delete(httpd_req_t *req)
+{
+    if (!sd_ready(req)) {
+        return http_rejected(req);
+    }
+    esp_err_t err = sd_delete(req);
+    sd_card_release();
+    return err;
 }
 
 /* ---- recording --------------------------------------------------------- */

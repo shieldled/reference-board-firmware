@@ -627,6 +627,10 @@ void slr_play_toggle_default(void)
     char name[65] = "";
     fw_settings_t s;
     config_get(&s);
+    if (!sd_card_acquire()) {
+        ESP_LOGI(TAG, "no SD card");
+        return;
+    }
     struct stat sb;
     char path[sizeof(SD_MOUNT_POINT) + 66];
     if (s.autoplay[0] != '\0' && slr_name_valid(s.autoplay)) {
@@ -648,6 +652,7 @@ void slr_play_toggle_default(void)
             closedir(d);
         }
     }
+    sd_card_release();
     if (name[0] == '\0') {
         ESP_LOGI(TAG, "no .slr file to play");
         return;
