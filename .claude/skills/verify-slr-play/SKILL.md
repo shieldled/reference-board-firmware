@@ -61,11 +61,11 @@ Two files, `MaxSeq = 3` player commands per trace, `MaxD = 2` demo-on requests, 
 
 ## Not covered
 
-Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its `!s.demo` check uses a stale snapshot); the controller path `leds_publish` (`s_demo || s_playback` under the lock); the `s_fb` save and restore contents; the CRC, timing and loop logic of the player; the h_config_put layout stop (modelled only as an extra "stopped"-class STOP); the API-mutex wait timeout; `config_factory_reset` without the config lock; the recorder's rollback remove in `start_locked`; `slr_play_stop` before `slr_play_init` (returns true); the toggle_demo stop after a failed store (U4f sends none). A new writer in a file git does not track is not covered. The recorder ring is verify-slr-rec.
+Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its `!s.demo` check uses a stale snapshot); the controller path `leds_publish` (`s_demo || s_playback` under the lock); the `s_fb` save and restore contents; the CRC, timing and loop logic of the player; the h_config_put layout stop (modelled only as an extra "stopped"-class STOP); the API-mutex wait timeout; `config_factory_reset` without the config lock; the recorder's rollback remove in `start_locked`; `slr_play_stop` before `slr_play_init` (returns true); (toggle_demo now sends no stop after a failed store, as U4f). A new writer in a file git does not track is not covered. The recorder ring is verify-slr-rec.
 
 ## Coverage
 
-`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`. Sync commit `d22879252096e95c6ca84a1d5c5ebcfb5b326cd7`.
+`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`. Sync commit `40d9391d93ca24d16cac2713e936ab6a4eaed5a9`.
 
 ## Changing the promise on purpose
 

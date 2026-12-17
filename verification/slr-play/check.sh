@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=d22879252096e95c6ca84a1d5c5ebcfb5b326cd7
+SYNC=40d9391d93ca24d16cac2713e936ab6a4eaed5a9
 D=verification/slr-play
 fail=0
 
@@ -9,7 +9,7 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/slr_play.c 20582df4ca0c626ec256e8079a87691277e18a64
+main/slr_play.c 1eebe706795d2e64767b7bbb196ad6a6ff300b2a
 main/slr_play.h bd840b3a1354b91181c3be9d00f7b7ffd545128e
 main/leds.c 820ed4e2d82152fde57b5bba5280e5340fccbc04
 main/leds.h c5d0084ced78d099f26fc989afa62d3b1248e2a2
@@ -19,8 +19,8 @@ main/sd_card.c b395a407894e04b43b81a9212097207676219970
 main/slr_rec.c 903c1673c805b45adcaa7a464dbc9c3a00fe95c7
 main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
-main/http_api.c c3d9b866192f0c1aae8ff0d50e06ef771e250d0d
-main/button.c 2b4216b7319cab87645cfef7b5b099d9685f7014
+main/http_api.c 9e4241656a1d7445584ef910ba6b5df6d5168498
+main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
 LIST
 
 # 2. no other tracked file mentions the guarded state
