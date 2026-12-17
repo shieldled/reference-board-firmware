@@ -462,9 +462,12 @@ $('save').onclick = async () => {
 };
 $('recbtn').onclick = async () => {
   try {
+    const was = recOn;
     const body = { on: !recOn };
     if (!recOn && $('recname').value) body.name = $('recname').value;
-    showRec(await api('PUT', '/api/record', body));
+    const r = await api('PUT', '/api/record', body);
+    showRec(r);
+    if (was && !r.on) loadFiles();
   } catch (e) { msg(e.message); }
   refreshRec();
 };

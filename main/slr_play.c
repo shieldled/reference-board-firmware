@@ -349,6 +349,9 @@ static esp_err_t do_start(const cmd_t *c, slr_layout_t *got)
         if (s_fd < 0) {
             portENTER_CRITICAL(&s_mux);
             s_st.on = false;
+            strlcpy(s_st.file, c->name, sizeof(s_st.file));
+            s_st.frames = 0;
+            s_st.loops = 0;
             strlcpy(s_st.reason, why, sizeof(s_st.reason));
             portEXIT_CRITICAL(&s_mux);
         }
@@ -613,6 +616,8 @@ void slr_play_toggle_default(void)
     if (!s_inited) {
         return;
     }
+    configASSERT(xTaskGetCurrentTaskHandle() != s_task);
+    configASSERT(!slr_files_lock_held());
     slr_play_status_t st;
     slr_play_get(&st);
     if (st.on) {

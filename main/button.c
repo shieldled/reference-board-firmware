@@ -45,7 +45,11 @@ static void flip_demo_live(const fw_settings_t *s, void *arg)
 static void toggle_demo(void)
 {
     fw_settings_t s;
-    config_update_apply(flip_demo, flip_demo_live, NULL, &s);
+    esp_err_t err = config_update_apply(flip_demo, flip_demo_live, NULL, &s);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "demo mode not changed: %s", esp_err_to_name(err));
+        return;
+    }
     if (s.demo) {
         slr_play_stop_reason("demo");
     }

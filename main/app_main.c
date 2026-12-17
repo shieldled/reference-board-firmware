@@ -86,8 +86,10 @@ void app_main(void)
     /* Also in setup mode: the button plays. */
     if (err == ESP_OK && slr_play_init() != ESP_OK) {
         ESP_LOGW(TAG, "playback unavailable");
-    } else if (err == ESP_OK && s.autoplay[0] != '\0') {
-        if (!sd_card_is_mounted()) {
+    } else if (err == ESP_OK) {
+        if (s.autoplay[0] == '\0') {
+            ESP_LOGI(TAG, "autoplay not set");
+        } else if (!sd_card_is_mounted()) {
             ESP_LOGI(TAG, "autoplay skipped: no SD card");
         } else if (s.demo) {
             ESP_LOGI(TAG, "autoplay skipped: demo mode is on");

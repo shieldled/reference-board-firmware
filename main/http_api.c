@@ -864,10 +864,6 @@ static esp_err_t h_playback_put(httpd_req_t *req)
         cJSON_Delete(body);
         return http_send_error(req, 400, "bad autoplay name");
     }
-    if (start && !slr_name_valid(name->valuestring)) {
-        cJSON_Delete(body);
-        return http_send_error(req, 400, "bad file name");
-    }
     char file[65] = "", auto_name[65] = "";
     if (name != NULL) {
         strlcpy(file, name->valuestring, sizeof(file));
