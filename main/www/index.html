@@ -185,6 +185,23 @@
         </div>
       </div>
 
+      <div class="card">
+        <h2>Recordings</h2>
+        <h3>Record</h3>
+        <input type="text" id="recname" placeholder="rec0001.slr" maxlength="64" spellcheck="false" autocomplete="off">
+        <button id="recbtn">Record</button>
+        <div class="hint" id="recinfo"></div>
+        <h3>Play</h3>
+        <select id="playfile"></select>
+        <label class="switch"><input type="checkbox" id="playloop" checked><span class="track"></span>Loop</label>
+        <button id="playbtn">Play</button>
+        <div class="hint" id="playinfo"></div>
+        <h3>At start-up</h3>
+        <select id="autoplay"><option value="">Nothing</option></select>
+        <div class="hint">Hold the board button 1–5 s to start or stop the start-up recording, or else the last .slr
+          file by name. File names must end in lower-case .slr. Demo mode left on wins over the start-up recording.</div>
+      </div>
+
       <div class="card" id="pskcard">
         <h2>ShieldNet key</h2>
         <label for="psk">New PSK</label>
@@ -292,13 +309,43 @@ async function refresh() {
       tile('Frames', String(n.frames), n.dropped + ' dropped'),
       tile('LEDs', l.outputs + ' × ' + l.leds, l.led_type.toUpperCase() + ', brightness ' + l.brightness +
            (l.output_enabled ? '' : ', output off')),
-      tile('Demo', s.demo.on ? s.demo.name : 'Off', s.demo.on ? s.demo.speed + ' % speed' : 'Controller drives the strips'),
+      tile('Source', s.playback.on ? 'Playback' : s.demo.on ? 'Demo' : 'Controller',
+           s.playback.on ? 'pass ' + (s.playback.loops + 1)
+           : s.demo.on ? s.demo.name + ', ' + s.demo.speed + ' % speed' : 'Controller drives the strips'),
       tile('SD card', s.sd.mounted ? 'Mounted' : 'None'),
       tile('Uptime', uptime(s.uptime_s)),
       tile('Free RAM', Math.round(s.free_internal / 1024) + ' KiB',
            'min ' + Math.round(s.min_free_internal / 1024) + ' · PSRAM ' + Math.round(s.free_psram / 1048576) + ' MiB'));
-    if (!$('admin').classList.contains('hidden')) showDemo(s.demo);
+    if (!$('admin').classList.contains('hidden')) { showDemo(s.demo); refreshRec(); }
   } catch (e) { /* keep the last status */ }
+}
+
+let savedAutoplay = '', recOn = false, playOn = false;
+
+function showRec(r) {
+  recOn = r.on;
+  $('recbtn').textContent = r.on ? 'Stop recording' : 'Record';
+  $('recname').disabled = r.on;
+  $('recinfo').textContent = r.on
+    ? 'Recording ' + r.file + ' · ' + r.frames + ' frames · ' + r.dropped + ' dropped · ' + size(r.bytes)
+    : r.reason ? 'Last recording' + (r.file ? ' ' + r.file : '') + ': ' + r.reason : '';
+}
+
+function showPlay(p) {
+  playOn = p.on;
+  $('playbtn').textContent = p.on ? 'Stop' : 'Play';
+  $('playinfo').textContent = p.on
+    ? 'Playing ' + p.file + ' · pass ' + (p.loops + 1)
+    : p.reason ? 'Not playing: ' + p.reason : '';
+}
+
+async function refreshRec() {
+  try {
+    const [r, p] = await Promise.all([api('GET', '/api/record'), api('GET', '/api/playback')]);
+    const wasOn = recOn;
+    showRec(r); showPlay(p);
+    if (wasOn && !r.on) loadFiles();
+  } catch (e) { /* keep the last state */ }
 }
 
 function showDemo(d) {
@@ -328,6 +375,7 @@ async function loadAdmin() {
       $('effects').appendChild(b);
     });
     showDemo(d);
+    try { savedAutoplay = (await api('GET', '/api/playback')).autoplay || ''; } catch (e) { savedAutoplay = ''; }
     loadFiles();
   } catch (e) { msg(e.message); }
 }
@@ -359,6 +407,14 @@ async function loadFiles() {
       const li = document.createElement('li'); li.className = 'hint'; li.textContent = 'No files'; items.push(li);
     }
     $('files').replaceChildren(...items);
+    const slr = r.files.filter(f => !f.dir && f.name.endsWith('.slr')).map(f => f.name);
+    const pcur = $('playfile').value;
+    $('playfile').replaceChildren(...slr.map(n => new Option(n, n)));
+    if (slr.includes(pcur)) $('playfile').value = pcur;
+    const aopts = [new Option('Nothing', '')].concat(slr.map(n => new Option(n, n)));
+    if (savedAutoplay && !slr.includes(savedAutoplay)) aopts.push(new Option(savedAutoplay + ' (missing)', savedAutoplay));
+    $('autoplay').replaceChildren(...aopts);
+    $('autoplay').value = savedAutoplay;
     $('sdfree').textContent = r.free !== undefined ? Math.round(r.free / 1048576) + ' MiB free' : '';
   } catch (e) {
     const li = document.createElement('li'); li.className = 'hint'; li.textContent = e.message;
@@ -403,6 +459,26 @@ $('save').onclick = async () => {
     msg(r.restart_required ? 'Saved; restart to use the new port.' : 'Saved.', true);
     $('title').textContent = r.label; refresh();
   } catch (e) { msg(e.message); }
+};
+$('recbtn').onclick = async () => {
+  try {
+    const body = { on: !recOn };
+    if (!recOn && $('recname').value) body.name = $('recname').value;
+    showRec(await api('PUT', '/api/record', body));
+  } catch (e) { msg(e.message); }
+  refreshRec();
+};
+$('playbtn').onclick = async () => {
+  try {
+    if (!playOn && !$('playfile').value) { msg('No .slr file on the card.'); return; }
+    showPlay(await api('PUT', '/api/playback', playOn ? { on: false }
+      : { on: true, name: $('playfile').value, loop: $('playloop').checked }));
+  } catch (e) { msg(e.message); }
+  refresh();
+};
+$('autoplay').onchange = async () => {
+  try { savedAutoplay = (await api('PUT', '/api/playback', { autoplay: $('autoplay').value })).autoplay; msg('Saved.', true); }
+  catch (e) { msg(e.message); loadFiles(); }
 };
 $('upload').onclick = async () => {
   const f = $('upfile').files[0];
