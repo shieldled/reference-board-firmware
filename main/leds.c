@@ -76,6 +76,8 @@ static TaskHandle_t s_task;
  * a fixed stride. */
 static SemaphoreHandle_t s_fb_lock;
 static uint8_t (*s_fb)[4];
+/* The controller's pixels, saved while playback owns s_fb. s_fb_lock. */
+static uint8_t (*s_fb_saved)[4];
 /* What the render task sends, before brightness. Render task only. */
 static uint8_t (*s_out)[4];
 
@@ -84,6 +86,7 @@ static volatile bool s_rgbw;
 static volatile uint8_t s_brightness;
 static volatile bool s_output = true;
 static volatile bool s_demo;
+static volatile bool s_playback;
 static volatile uint8_t s_effect;
 static volatile uint8_t s_speed;
 static volatile uint32_t s_refresh_errors;
@@ -338,8 +341,9 @@ esp_err_t leds_start(uint16_t leds, bool rgbw, uint8_t brightness, bool demo, ef
     s_fb_lock = xSemaphoreCreateMutex();
     s_dma_free = xSemaphoreCreateCounting(NBUF, NBUF);
     s_fb = alloc_prefer_psram((size_t)STRIPS * STRIDE * 4);
+    s_fb_saved = heap_caps_calloc(1, (size_t)STRIPS * STRIDE * 4, MALLOC_CAP_SPIRAM);
     s_out = alloc_prefer_psram((size_t)STRIPS * STRIDE * 4);
-    ESP_RETURN_ON_FALSE(s_fb_lock && s_dma_free && s_fb && s_out, ESP_ERR_NO_MEM, TAG, "no memory");
+    ESP_RETURN_ON_FALSE(s_fb_lock && s_dma_free && s_fb && s_fb_saved && s_out, ESP_ERR_NO_MEM, TAG, "no memory");
     ESP_RETURN_ON_ERROR(bus_init(), TAG, "output bus");
 
     ESP_RETURN_ON_FALSE(xTaskCreate(render_task, "leds", 4096, NULL, 6, &s_task) == pdPASS,
@@ -357,7 +361,10 @@ void leds_get_state(leds_state_t *out)
     out->rgbw = s_rgbw;
     out->brightness = s_brightness;
     out->output_enabled = s_output;
+    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
     out->demo = s_demo;
+    out->playback = s_playback;
+    xSemaphoreGive(s_fb_lock);
     out->effect = (effect_t)s_effect;
     out->speed = s_speed;
     out->refreshes = leds_get_refreshes();
@@ -369,6 +376,7 @@ bool leds_get_rgbw(void) { return s_rgbw; }
 uint8_t leds_get_brightness(void) { return s_brightness; }
 bool leds_get_output_enabled(void) { return s_output; }
 bool leds_get_demo(void) { return s_demo; }
+bool leds_get_playback(void) { return s_playback; }
 uint32_t leds_get_refresh_errors(void) { return s_refresh_errors + s_early_done; }
 
 uint64_t leds_get_refreshes(void)
@@ -386,6 +394,7 @@ void leds_set_layout(bool rgbw, uint16_t leds)
     xSemaphoreTake(s_fb_lock, portMAX_DELAY);
     if (leds != s_leds || rgbw != s_rgbw) {
         memset(s_fb, 0, (size_t)STRIPS * STRIDE * 4);
+        memset(s_fb_saved, 0, (size_t)STRIPS * STRIDE * 4);
         s_leds = leds;
         s_rgbw = rgbw;
     }
@@ -405,12 +414,49 @@ void leds_set_output_enabled(bool enabled)
     wake();
 }
 
+/* Playback ends: the controller's pixels come back. s_fb_lock held. */
+static void playback_off_locked(void)
+{
+    if (s_playback) {
+        memcpy(s_fb, s_fb_saved, (size_t)STRIPS * STRIDE * 4);
+        s_playback = false;
+    }
+}
+
 void leds_set_demo(bool on)
 {
+    configASSERT(s_fb_lock);
+    configASSERT(xSemaphoreGetMutexHolder(s_fb_lock) != xTaskGetCurrentTaskHandle());
+    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
     if (s_demo != on) {
         ESP_LOGI(TAG, "demo mode %s", on ? "on" : "off");
     }
+    if (on) {
+        playback_off_locked();
+    }
     s_demo = on;
+    xSemaphoreGive(s_fb_lock);
+    wake();
+}
+
+void leds_set_playback(bool on)
+{
+    configASSERT(s_fb_lock);
+    configASSERT(xSemaphoreGetMutexHolder(s_fb_lock) != xTaskGetCurrentTaskHandle());
+    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
+    if (on) {
+        if (!s_playback) {
+            memcpy(s_fb_saved, s_fb, (size_t)STRIPS * STRIDE * 4);
+            memset(s_fb, 0, (size_t)STRIPS * STRIDE * 4);
+            s_playback = true;
+            ESP_LOGI(TAG, "playback on");
+        }
+        s_demo = false;
+    } else if (s_playback) {
+        playback_off_locked();
+        ESP_LOGI(TAG, "playback off");
+    }
+    xSemaphoreGive(s_fb_lock);
     wake();
 }
 
@@ -425,18 +471,42 @@ void leds_set_effect(effect_t effect, uint8_t speed)
     wake();
 }
 
-bool leds_publish(const uint8_t *pixels, int num_pixels)
+/* Copies the frame into s_fb. s_fb_lock held. False if it does not fit. */
+static bool publish_locked(const uint8_t *pixels, int num_pixels)
 {
-    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
     const int leds = s_leds;
     if (num_pixels < 0 || num_pixels > STRIPS * leds) {
-        xSemaphoreGive(s_fb_lock);
         return false;
     }
     for (int i = 0; i < num_pixels; i++) {
         memcpy(s_fb[(i / leds) * STRIDE + i % leds], &pixels[4 * i], 4);
     }
-    xSemaphoreGive(s_fb_lock);
-    wake();
     return true;
+}
+
+bool leds_publish(const uint8_t *pixels, int num_pixels)
+{
+    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
+    const bool ok = !s_demo && !s_playback && publish_locked(pixels, num_pixels);
+    xSemaphoreGive(s_fb_lock);
+    if (ok) {
+        wake();
+    }
+    return ok;
+}
+
+leds_pb_t leds_publish_playback(const uint8_t *pixels, int num_pixels, uint16_t leds, bool rgbw)
+{
+    leds_pb_t r = LEDS_PB_OK;
+    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
+    if (!s_playback) {
+        r = LEDS_PB_OFF;
+    } else if (leds != s_leds || rgbw != s_rgbw || !publish_locked(pixels, num_pixels)) {
+        r = LEDS_PB_LAYOUT;
+    }
+    xSemaphoreGive(s_fb_lock);
+    if (r == LEDS_PB_OK) {
+        wake();
+    }
+    return r;
 }

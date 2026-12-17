@@ -134,13 +134,13 @@ static void op_note_dropped(void *ctx) { (void)ctx; count(&s_dropped); }
 static void op_note_command(void *ctx) { (void)ctx; count(&s_commands); }
 
 /* No `pts` is advertised, so frames carry no presentation time and are shown
- * on arrival. While the user has demo mode on, the output is not the
- * controller's: its frames are dropped and counted as such (spec 5.2). */
+ * on arrival. While the user has demo mode or playback on, the output is not
+ * the controller's: its frames are dropped and counted as such (spec 5.2). */
 static bool op_publish(void *ctx, const uint8_t *px, int num_pixels, int64_t frame_number,
                        int64_t not_before_ns, int64_t not_after_ns)
 {
     (void)ctx; (void)frame_number; (void)not_before_ns; (void)not_after_ns;
-    if (leds_get_demo() || !leds_publish(px, num_pixels)) {
+    if (!leds_publish(px, num_pixels)) {
         return false;
     }
     slr_rec_push(px, num_pixels);

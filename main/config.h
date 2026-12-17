@@ -28,6 +28,7 @@ typedef struct {
     uint8_t  speed;       /* demo speed, percent */
     bool     demo;        /* demo mode on */
     uint16_t sn_port;     /* ShieldNet UDP port */
+    char     autoplay[65]; /* .slr file played at boot and by the button; "" = none */
 } fw_settings_t;
 
 /* NVS init (erasing an incompatible partition) and load. Call first. */
@@ -40,6 +41,12 @@ esp_err_t config_set(const fw_settings_t *in);
  * (and becomes current) only if fn returns true. Returns ESP_ERR_INVALID_ARG
  * when fn refuses. *out, when given, receives the resulting settings. */
 esp_err_t config_update(bool (*fn)(fw_settings_t *s, void *arg), void *arg, fw_settings_t *out);
+/* Like config_update, and when the store succeeded calls apply(new settings,
+ * arg) still under the settings lock, so saved and live state change together.
+ * apply may take the LED frame buffer lock (lock order: settings, then that). */
+esp_err_t config_update_apply(bool (*fn)(fw_settings_t *s, void *arg),
+                              void (*apply)(const fw_settings_t *s, void *arg), void *arg,
+                              fw_settings_t *out);
 
 /* LEDs per output for an LED type. */
 uint16_t config_max_leds(bool rgbw);

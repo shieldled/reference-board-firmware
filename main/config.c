@@ -59,6 +59,11 @@ static void load_settings(void)
     if (nvs_get_str(h, "label", label, &len) == ESP_OK && label[0] != '\0') {
         strlcpy(s_settings.label, label, sizeof(s_settings.label));
     }
+    len = sizeof(s_settings.autoplay);
+    char autoplay[sizeof(s_settings.autoplay)];
+    if (nvs_get_str(h, "autoplay", autoplay, &len) == ESP_OK) {
+        strlcpy(s_settings.autoplay, autoplay, sizeof(s_settings.autoplay));
+    }
     uint16_t v16;
     uint8_t v8;
     if (nvs_get_u8(h, "rgbw", &v8) == ESP_OK) {
@@ -127,6 +132,7 @@ static esp_err_t store(const fw_settings_t *in)
     esp_err_t err = nvs_open(NS_FW, NVS_READWRITE, &h);
     if (err == ESP_OK) {
         err = nvs_set_str(h, "label", in->label);
+        if (err == ESP_OK) err = nvs_set_str(h, "autoplay", in->autoplay);
         if (err == ESP_OK) err = nvs_set_u8(h, "rgbw", in->rgbw ? 1 : 0);
         if (err == ESP_OK) err = nvs_set_u16(h, "leds", in->leds);
         if (err == ESP_OK) err = nvs_set_u8(h, "bright", in->brightness);
@@ -153,16 +159,26 @@ esp_err_t config_set(const fw_settings_t *in)
     return err;
 }
 
-esp_err_t config_update(bool (*fn)(fw_settings_t *s, void *arg), void *arg, fw_settings_t *out)
+esp_err_t config_update_apply(bool (*fn)(fw_settings_t *s, void *arg),
+                              void (*apply)(const fw_settings_t *s, void *arg), void *arg,
+                              fw_settings_t *out)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
     fw_settings_t s = s_settings;
     esp_err_t err = fn(&s, arg) ? store(&s) : ESP_ERR_INVALID_ARG;
+    if (err == ESP_OK && apply != NULL) {
+        apply(&s_settings, arg);
+    }
     if (out != NULL) {
         *out = s_settings;
     }
     xSemaphoreGive(s_lock);
     return err;
+}
+
+esp_err_t config_update(bool (*fn)(fw_settings_t *s, void *arg), void *arg, fw_settings_t *out)
+{
+    return config_update_apply(fn, NULL, arg, out);
 }
 
 /* ---- Wi-Fi credentials ------------------------------------------------- */
