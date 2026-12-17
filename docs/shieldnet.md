@@ -36,6 +36,7 @@
   (in station mode the STA interface is the only one), and the prefix table
   follows the station address. A new address ends the session.
 
-Demo mode is switched only by the button or the HTTP API, never automatically.
-While it is on, the output is not the controller's: its PIXEL_FRAMEs are dropped
-and counted in STATUS `dropped`.
+Demo mode and playback of an SD card recording are switched by the button, the
+HTTP API or the start-up recording; each turns the other off. While either is
+on, the output is not the controller's: its PIXEL_FRAMEs are dropped and
+counted in STATUS `dropped`.

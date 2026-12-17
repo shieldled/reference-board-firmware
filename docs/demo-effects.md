@@ -1,8 +1,9 @@
 # Demo effects
 
 Demo mode is switched by a short press of the button, the control page or
-`PUT /api/demo`, never automatically. The effect, speed and on/off state are
-saved.
+`PUT /api/demo`. Playing an SD card recording turns it off, and turning it on
+stops the playback. While demo mode or playback is on, controller frames are
+dropped and counted. The effect, speed and on/off state are saved.
 
 | # | Effect | What it does |
 |---|---|---|

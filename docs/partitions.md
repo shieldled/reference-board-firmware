@@ -61,8 +61,9 @@ user files). It has two namespaces:
 | `bright` | u8 | `PUT /api/config`, control page | Brightness 0–255 |
 | `effect` | u8 | `PUT /api/demo`, control page | Demo effect id |
 | `speed` | u8 | `PUT /api/demo`, control page | Demo speed 20–200 % |
-| `demo` | u8 | button, `PUT /api/demo` | Demo mode on/off |
+| `demo` | u8 | button, `PUT /api/demo`, start of playback | Demo mode on/off |
 | `port` | u16 | `PUT /api/config` | ShieldNet UDP port |
+| `autoplay` | string | `PUT /api/playback`, control page | Name of the start-up recording (empty: none) |
 | `ap_pass` | string | first unprovisioned boot | The unit's 8-digit setup network password |
 | `ssid` | string | provisioning, `PUT /api/wifi` | Wi-Fi network |
 | `wpass` | string | provisioning, `PUT /api/wifi` | Wi-Fi password |

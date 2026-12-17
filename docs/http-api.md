@@ -26,21 +26,23 @@ to 5 minutes. The same throttle applies to the current-password check in
 |---|---|---|
 | `GET /` | – | Control page |
 | `GET /api/info` | – | firmware, device_id, hostname, label, mDNS service and instance, port, caps, envelope, `max_leds` per type |
-| `GET /api/status` | – | Wi-Fi, IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name) |
+| `GET /api/status` | – | Wi-Fi, IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name), `playback` (`on`, `frames`, `loops`, `reason`, without the file name) |
 | `GET /api/effects` | – | `{"effects":[{"id","name"}],"speed_min","speed_max"}` |
 | `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
 | `POST /api/logout` | ✓ | Ends this token |
 | `GET /api/config` | ✓ | `{"label","led_type","leds","max_leds","brightness","port","psk_change"}` |
 | `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required` (the port takes effect after a restart). A new `led_type` without `leds` clamps the count to that type's maximum |
 | `GET /api/demo` | ✓ | `{"on","effect","name","speed"}` |
-| `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}` |
+| `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}`; `on: true` stops playback |
 | `PUT /api/wifi` | ✓ | `{"ssid","password"}`, then restart |
 | `PUT /api/psk` | ✓ | `{"psk":"<64 hex>"}`: new `k_dev`, then restart. The control page's ShieldNet key card uses it. `CONFIG_FW_API_ALLOW_PSK_CHANGE` turns it off (`GET /api/config` reports `psk_change`) |
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
 | `POST /api/factory-reset` | ✓ | Erase NVS and restart in setup mode |
 | `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)); `bytes` counts bytes appended, which runs ahead of the file until the next sync |
-| `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `already recording or still stopping`), 500 (`cannot create the file`, `recording did not stop in time`), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
+| `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `busy: recording or playback in progress`), 500 (`cannot create the file`, `recording did not stop in time`), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
+| `GET /api/playback` | ✓ | `{"on","file","loop","frames","loops","reason","autoplay"}`: the state of the playback of a `.slr` file; `reason` says why it ended or why the last start failed |
+| `PUT /api/playback` | ✓ | Any subset of `{"on": bool, "name": "<name>.slr", "loop": bool (default true), "autoplay": "<name>.slr" or ""}`. `on: true` needs `name`, plays it with its recorded timing, turns demo mode off and the LED output on; another file replaces the one playing. `autoplay` is the start-up recording (played at boot unless demo mode is on, and by a 1–5 s button press). `{"on": false}` stops. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr, loop: boolean, autoplay: <name>.slr or ""`, `name: <name>.slr`, `bad file name`, `bad autoplay name`, `not a playable .slr file`), 404 (`no such file`), 409 (`recording in progress`, `recording is for <strips> x <leds> <RGB\|RGBW>, the strips are ...`), 500 (`saving failed`, `player not responding`), 503 (`no SD card`, `playback unavailable`, `not enough memory to play`) |
 | `GET /api/sd` | ✓ | `{"files":[{"name","dir","size"}],"total","free"}` |
 | `GET /api/sd/<name>` | ✓ | File download |
 | `PUT /api/sd/<name>` | ✓ | Raw body upload (written to a temporary file, then renamed). Limit `CONFIG_FW_SD_MAX_UPLOAD_KB` |
@@ -49,7 +51,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 SD file names must be 1–64 characters of `[A-Za-z0-9._-]` with no leading dot,
 and only the card's root directory is reachable. Without a card, these calls
 answer 503. `DELETE` and `PUT /api/sd/<name>` answer 409 `file in use` for a
-file being recorded (in any letter case); downloading it while it records
+file being recorded or played (in any letter case); downloading it while it records
 returns the data up to its last sync (about a second behind).
 
 ```sh

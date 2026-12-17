@@ -29,7 +29,7 @@ same number of LEDs, set on the control page (**Strips**) or with
 | `rgb` | WS2812B and compatibles | G, R, B | 1–1024 |
 | `rgbw` | SK6812 RGBW | G, R, B, W | 1–768 |
 
-The strips show one of two sources:
+The strips show one of three sources:
 
 - **Controller (default).** ShieldNet PIXEL_FRAMEs are shown as they arrive.
   A frame lists pixels strip by strip: with N LEDs per output, pixel `i` goes
@@ -39,6 +39,10 @@ The strips show one of two sources:
   carries; the rest keep their colour.
 - **Demo mode.** The built-in effects (see [Demo effects](demo-effects.md)).
   While demo mode is on, controller frames are dropped and counted as dropped.
+- **Playback.** A `.slr` recording from the SD card, with its recorded timing
+  (`PUT /api/playback`, the control page, a 1–5 s press of the button, or the
+  start-up recording). Demo mode and playback turn each other off; while
+  playback is on, controller frames are dropped and counted as dropped.
 
 What else affects the output:
 
@@ -53,9 +57,10 @@ What else affects the output:
   second, so a strip that missed a frame (a loose connector, noise) recovers by
   itself.
 - **At start-up** OE stays released, so the outputs are quiet while the board
-  boots. The first frame goes out about a second after power-up: black, or the
-  demo effect if demo mode was left on. It replaces whatever the strips showed
-  before a restart.
+  boots. The first frame goes out about a second after power-up: black, the
+  demo effect if demo mode was left on, or the start-up recording (skipped when
+  demo mode is on, and after 3 crash or brownout resets while it was playing).
+  It replaces whatever the strips showed before a restart.
 
 Changing the LED type or the LEDs per output clears the frame buffer and ends
 the current ShieldNet session, because the controller's `DEVICE_INFO` no longer
@@ -66,9 +71,9 @@ describes the strips; the controller reconnects and reads the new layout.
 | Press | Action |
 |---|---|
 | Short press (under 1 s) | Toggle demo mode. The setting is saved, so it survives a restart |
+| Hold 1–5 s, then release | Start or stop playback of the start-up recording, or else the last `.slr` file by name (needs a card) |
 | Hold 5 s or more, then release | Factory reset: erases all settings (Wi-Fi, ShieldNet key, admin password, LED settings) and restarts in setup mode |
 
-- Presses between 1 s and 5 s do nothing.
 - After 5 s the status LED flickers fast: release the button to reset, or keep
   holding and nothing changes until you let go.
 - A button held while the board boots is ignored until it is released, so a
@@ -94,7 +99,7 @@ second.
 | Mode | Lines shown |
 |---|---|
 | Setup | `SETUP MODE`, the setup network name and password, the setup page address |
-| Normal | Label; Wi-Fi state and network; IP address and ShieldNet port; controller (frames per second, or `none`); outputs × LEDs, type and brightness; demo effect or `off`; `Output disabled` when a controller switched the outputs off |
+| Normal | Label; Wi-Fi state and network; IP address and ShieldNet port; controller (frames per second, or `none`); outputs × LEDs, type and brightness; demo effect or `off`, or `Play: on`; `Output disabled` when a controller switched the outputs off |
 
 ## SD card
 
@@ -105,7 +110,14 @@ uploaded and deleted from the control page or the API (`/api/sd`). Names are
 cannot be fetched or deleted. Uploads are limited to
 `CONFIG_FW_SD_MAX_UPLOAD_KB` (1 MiB by default). The firmware writes `.slr`
 recordings of the controller's pixel frames (`PUT /api/record`, format in
-[slr-format.md](slr-format.md)); it does not read other files. After a power
+[slr-format.md](slr-format.md)); it plays `.slr` files back (`PUT /api/playback`) and does not read other
+files. File names for recording and playback must end in lower-case `.slr`.
+Playback needs a recording made for the same strips (4 outputs, the same LED
+type and LEDs per output); starting it turns demo mode off and switches the
+LED output back on if a controller had turned it off. The start-up recording
+is set from the control page or `PUT /api/playback` (station mode), so in setup
+mode only the button plays. A show that browns out the supply fully (a power-on
+reset) resets the crash count, so it can keep boot-looping. After a power
 cut the recording up to its last sync (about a second) is normally readable,
 but a cut during a write can still damage the FAT or other files. A
 controller's SET_BRIGHTNESS and SET_OUTPUT are not recorded. Deleting or

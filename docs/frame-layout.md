@@ -106,8 +106,8 @@ allocated once at start-up and reused for every message.
 ## 3. The frame buffer (`s_fb`)
 
 `op_publish` passes the pixels to `leds_publish`, which copies them into the
-frame buffer while holding `s_fb_lock`. While demo mode is on, frames are
-dropped here instead, and counted in STATUS `dropped`.
+frame buffer while holding `s_fb_lock`. While demo mode or playback is on,
+frames are dropped here instead, and counted in STATUS `dropped`.
 
 The frame buffer is an array of 4-byte pixels, `uint8_t s_fb[4][1024][4]`,
 grouped by output. The row stride is 1024 pixels (`BOARD_MAX_LEDS_PER_STRIP`)
@@ -147,6 +147,10 @@ same layout as `s_fb`:
 - **Demo mode:** `effects_render` writes the effect straight into `s_out`, and
   `s_fb` is left untouched. When demo mode ends, the controller's last frame
   is still there.
+- **Playback:** when it starts, `s_fb` is copied to a save buffer and cleared;
+  the player writes whole frames into `s_fb` (`leds_publish_playback`) and the
+  render task copies it as in controller mode. When playback ends, the
+  controller's saved pixels are put back.
 
 ## 5. The DMA buffer
 

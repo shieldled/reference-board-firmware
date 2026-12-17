@@ -47,6 +47,9 @@ response scratch (`SHIELDNET_MAX_RESPONSE_BODY`) are in `.bss`.
 | lwIP UDP mailbox | 64 datagrams | pbufs in PSRAM | `CONFIG_LWIP_UDP_RECVMBOX_SIZE` |
 | Argon2id work area (login, password change) | 64 KiB, while hashing | PSRAM (above 16 KiB) | libsodium |
 | Recorder slots and encode buffer (`slr_rec`) | 24 × 16 KiB + ≈ 16.1 KiB, allocated on the first recording and kept until reboot | PSRAM | `main/slr_rec.c` |
+| Player state buffer (`slr_play`, with a card, also in setup mode) | 16384 B, permanent | PSRAM | `main/slr_play.c` |
+| Player payload buffer (while playing) | ≈ 16.1 KiB | internal, DMA-capable (PSRAM if internal RAM is short) | `main/slr_play.c` |
+| Controller pixels saved during playback | 16384 B | PSRAM | `main/leds.c` |
 | Recorder LZ4 state (while recording) | 16 KiB | PSRAM (internal if PSRAM is short) | `main/slr_rec.c` |
 | Recorder staging (while recording) | 16 KiB | internal, DMA-capable | `main/slr_rec.c` |
 | Wi-Fi scan results (setup portal) | 20 records | internal | `main/portal.c` |
@@ -73,6 +76,7 @@ holds, byte by byte.
 | `dns_server` | 4 KiB | 5 | `portal.c` | Captive DNS, setup mode only |
 | `button` | 4 KiB | 5 | `button.c` | Button debounce and actions |
 | `slr_rec` | 6144 B | 4 | `slr_rec.c` | Writes the recording to the SD card; created on the first recording and kept until reboot |
+| `slr_play` | 6144 B | 5 | `slr_play.c` | Plays the recording: reads the file, waits for each frame's time, publishes it; created with a card and kept |
 | `status_led` | 3 KiB | 2 | `status_led.c` | Status LED patterns |
 | `oled` | 4 KiB | 2 | `oled.c` | Display refresh, if a display is found |
 | `tiT` (lwIP) | 3 KiB | 18 | ESP-IDF | TCP/IP stack |
@@ -84,7 +88,7 @@ Tasks are not pinned to a core, except where ESP-IDF pins its own. `sn_rx`
 runs above the agent so datagrams are drained even while a frame is being
 processed.
 
-In setup mode the ShieldNet tasks do not run. Once the board is provisioned it
+In setup mode the ShieldNet tasks do not run (with a card, the `slr_play` task and its 16 KiB state buffer do, for the button). Once the board is provisioned it
 restarts as a station, so the setup portal, its DNS task and the AP's buffers
 are not in memory during normal operation.
 
