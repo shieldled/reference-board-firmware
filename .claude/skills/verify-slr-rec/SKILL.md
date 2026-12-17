@@ -11,7 +11,7 @@ description: Model-checks the SD recording ring (main/slr_rec.c) and the unmount
 2. Slots are conserved: each is in `s_free`, held by `slr_rec_push`, queued in `s_work` or held by the writer, one at a time, also when `xQueueSend(s_work)` fails.
 3. When `slr_rec_stop` returns true, the file it was asked to close is closed and nothing of it is written afterwards (STOP ticket against `s_done_ticket`). A false return (5 s timeout, or the STOP send failing) promises nothing: the file may still be open (property 3t, expected violated).
 4. `s_work` never holds more than `REC_SLOTS + 2` items (guards `s_stop_queued`, the REC busy slot).
-5. After `sd_card_unmount`'s `slr_play_stop` and `slr_rec_stop` both returned true, no recording file is open, no START is queued and the player holds no file, even with an HTTP `slr_rec_start` racing it (CAS to `SD_CLOSING`, `sd_card_is_mounted` under `s_ctl`; the player refuses a START when the card is not mounted). A false from either stop sends `sd_card_unmount` to its failure branch (`SD_UNMOUNTED`, no unmount); both stops always run.
+5. After `sd_card_unmount`'s `slr_play_stop` and `slr_rec_stop` both returned true, no recording file is open, no START is queued and the player holds no file, even with an HTTP `slr_rec_start` racing it (CAS to `SD_CLOSING`, `sd_card_is_mounted` under `s_ctl`; the player refuses a START when the card is not mounted). A false from either stop, or users (`sd_card_acquire` holders) still holding the card after `SD_USERS_WAIT_MS`, sends `sd_card_unmount` to its failure branch (`SD_UNMOUNTED`, no unmount); both stops always run.
 6. The recording and the playback slot are never both busy (HtS4's `user_busy(REC) || user_busy(PLAY)` in the same locked region as the open, and the player's swap re-check of REC).
 
 Intent: plan 002 "Design" and the header comments of `main/slr_rec.h`.
@@ -44,7 +44,7 @@ Diff the covered files against the sync commit, update each affected action from
 | WrRecv, WrStart, WrFrame, WrErr, WrFin1-3, WrStop1-4 | writer_task, on_start, on_frame, finish main/slr_rec.c:227-371 | one queue receive, one atomic store, close, one locked region | s_on, s_done_ticket, s_stop_queued, busy slot |
 | HtS1-HtS7 (HtS3 tests only `s_stop_queued`, not `s_on`; HtS4 tests the REC and PLAY slots, main/slr_rec.c:508), HtS6Fail | `start_locked` main/slr_rec.c:471 | mutex take, one locked region, atomic add, queue send | s_ctl, s_gen, s_work, busy slot |
 | T1-T6, RetTrue, RetFalse | `slr_rec_stop_reason` main/slr_rec.c:579 | as above | s_stop_queued, s_done_ticket, s_stop_sem |
-| U0-U3, U1P, U3F | `sd_card_unmount` main/sd_card.c:102 (U1P: `slr_play_stop()`, then `slr_rec_stop()` and the `!p \|\| !r` branch, RetTrue/RetFalse) | one compare-exchange, one player stop (true or timeout) | SD_CLOSING, pbusy, pp |
+| U0-U3, U1P, U3F | `sd_card_unmount` main/sd_card.c:104 (U1P: `slr_play_stop()`, then `slr_rec_stop()`, the wait for `s_users` and the `!p \|\| !r \|\| !u` branch, RetTrue/RetFalse) | one compare-exchange, one player stop (true or timeout) | SD_CLOSING, pbusy, pp |
 | PlStart, PlEnd | the player's swap and `end_show` (main/slr_play.c, `start_file`, `end_show`): `slr_files_set_busy(SLR_USER_PLAY, ...)` | one locked region; one task handles START and STOP in order | pbusy |
 
 ## Bounds and assumptions
@@ -57,8 +57,10 @@ File contents, timing (5 s, 1 s sync), PAD and END records, the HTTP handlers an
 
 ## Coverage
 
-`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `e392dca133453f9c0e5785c3c4d5e8608fec2633`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
+`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `52b0bbdfec5ecc7aae8073601ddafd6b02419f74`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
 
 ## Changing the promise on purpose
 
 Record the old and new wording here with the evidence (plan or commit) before editing the model.
+
+- Promise 5, plans/004-sd-unmount-transfers.md. Old: "A false from either stop sends `sd_card_unmount` to its failure branch (`SD_UNMOUNTED`, no unmount); both stops always run." New: the same, with a third trigger: users (`sd_card_acquire` holders) still holding the card after `SD_USERS_WAIT_MS`. Model change: `RetTrue` may send an unmounter to `unmF` even when the player stop returned true (the `!u` case).
