@@ -244,11 +244,14 @@ slr_err_t slr_record_decode(const uint8_t rec[SLR_REC_HEADER_SIZE], const slr_he
     return SLR_OK;
 }
 
-/* Walks an LZ4 block's sequences: false on an offset of 0 or a walk past the
- * input. LZ4_decompress_safe accepts offset 0; other decoders refuse it. */
-static bool lz4_walk_ok(const uint8_t *in, size_t n)
+/* Walks an LZ4 block's sequences against the expected output size raw: false on
+ * an offset of 0, a walk past the input, output past raw, or a match that starts
+ * after raw - 12 or ends after raw - 5. LZ4_decompress_safe accepts offset 0 and,
+ * in its two-stage shortcut, a match ending in the last 5 bytes; other decoders
+ * refuse both. */
+static bool lz4_walk_ok(const uint8_t *in, size_t n, size_t raw)
 {
-    size_t ip = 0;
+    size_t ip = 0, op = 0;
     while (true) {
         if (ip >= n) {
             return false;
@@ -268,10 +271,11 @@ static bool lz4_walk_ok(const uint8_t *in, size_t n)
                 }
             } while (s == 255);
         }
-        if (lit > n - ip) {
+        if (lit > n - ip || lit > raw - op) {
             return false;
         }
         ip += lit;
+        op += lit;
         if (ip == n) {
             return true;
         }
@@ -282,6 +286,7 @@ static bool lz4_walk_ok(const uint8_t *in, size_t n)
             return false;
         }
         ip += 2;
+        size_t mlen = 4 + (size_t)(token & 15);
         if ((token & 15) == 15) {
             uint8_t s;
             do {
@@ -289,8 +294,16 @@ static bool lz4_walk_ok(const uint8_t *in, size_t n)
                     return false;
                 }
                 s = in[ip++];
+                mlen += s;
+                if (mlen > raw) {
+                    return false;
+                }
             } while (s == 255);
         }
+        if (op > raw || raw - op < 12 || mlen > raw - op || raw - op - mlen < 5) {
+            return false;
+        }
+        op += mlen;
     }
 }
 
@@ -313,7 +326,7 @@ slr_err_t slr_record_payload(const slr_record_t *r, const uint8_t rec[SLR_REC_HE
         memcpy(pixels, payload, raw);
         return SLR_OK;
     }
-    if (!lz4_walk_ok(payload, r->payload_size)) {
+    if (!lz4_walk_ok(payload, r->payload_size, raw)) {
         return SLR_E_DECODE;
     }
     int n = LZ4_decompress_safe((const char *)payload, (char *)pixels, (int)r->payload_size, (int)raw);

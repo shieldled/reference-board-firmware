@@ -37,8 +37,8 @@ G_HDR, G_F1, G_F2, G_END = GOLDEN[:32], GOLDEN[32:64], GOLDEN[64:100], GOLDEN[10
 P2 = bytes([0xFF, 0, 0, 0, 0, 0, 0xFF, 0x10])
 
 
-def rec(type, codec, t_us, npx, payload, fid=FID, payload_size=None):
-    return slr.encode_record(type, codec, t_us, npx, payload, fid, payload_size)
+def rec(type, codec, t_us, npx, payload, fid=FID):
+    return slr.encode_record(type, codec, t_us, npx, payload, fid)
 
 
 def px_crc(frames):
@@ -204,6 +204,15 @@ class SlrTest(unittest.TestCase):
         block = bytes([0x10, 0x09, 0x01, 0x00, 0x70, 1, 2, 3, 4, 5, 6, 7])
         data = self.with_frame(rec(1, 1, 0, 3, block))
         self.check("lz4last.slr", data, 0, "truncated", "SLR_E_DECODE", 32)
+
+    def test_lz4_match_at_end(self):
+        hdr = self.header(strips=4, leds=8)
+        head = bytes([0xEE]) + bytes(range(1, 15)) + b"\x08\x00"
+        for name, npx, block in (("mend8.slr", 8, head + b"\x00"),
+                                 ("mend9.slr", 9, head + bytes([0x40, 0xAA, 0xBB, 0xCC, 0xDD]))):
+            with self.subTest(name):
+                self.check(name, self.with_frame(rec(1, 1, 0, npx, block), hdr=hdr), 0, "truncated",
+                           "SLR_E_DECODE", 32)
 
     def test_unknown_codec_refused(self):
         data = self.with_frame(rec(1, 2, 0, 1, bytes(4)))

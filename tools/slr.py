@@ -116,10 +116,9 @@ def encode_header(strips, rgbw, leds, created_us=0, file_id=0, header_size=HEADE
     return body + struct.pack("<I", zlib.crc32(body)) + b"\x00" * (header_size - HEADER_SIZE)
 
 
-def encode_record(type, codec, t_us, num_pixels, payload, file_id, payload_size=None):
-    """One record with a correct CRC and no validation (payload_size overrides the field)."""
-    if payload_size is None:
-        payload_size = len(payload)
+def encode_record(type, codec, t_us, num_pixels, payload, file_id):
+    """One record with a correct CRC and no validation."""
+    payload_size = len(payload)
     head = struct.pack("<4sBBHQII", REC_MAGIC, type, codec, 0, t_us, num_pixels, payload_size)
     crc = zlib.crc32(payload, zlib.crc32(head, zlib.crc32(struct.pack("<I", file_id))))
     return head + struct.pack("<I", crc) + bytes(payload)
@@ -319,7 +318,10 @@ def _int_range(lo, hi):
 
 
 def cmd_synth(args, parser):
-    end_t = round(args.frames * 1e6 / args.fps)
+    end_f = args.frames * 1e6 / args.fps
+    if not math.isfinite(end_f) or end_f >= T_LIMIT:
+        parser.error("frames / fps is too long: the END time would reach 2^62 microseconds")
+    end_t = round(end_f)
     if end_t >= T_LIMIT:
         parser.error("frames / fps is too long: the END time would reach 2^62 microseconds")
     npx = args.strips * args.leds

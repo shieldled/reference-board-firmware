@@ -72,7 +72,11 @@ static int cmd_write(int argc, char **argv)
     uint32_t npx = strips * leds;
 
     uint8_t *pix = xmalloc((size_t)npx * 4);
-    uint8_t *rec = xmalloc(SLR_RECORD_MAX((size_t)npx));
+    size_t cap = SLR_RECORD_MAX((size_t)npx);
+    if (cap < SLR_REC_HEADER_SIZE + 540) {
+        cap = SLR_REC_HEADER_SIZE + 540;
+    }
+    uint8_t *rec = xmalloc(cap);
     void *state = lz4 ? xmalloc(slr_lz4_state_size()) : NULL;
     FILE *f = fopen(argv[2], "wb");
     if (f == NULL) {
@@ -102,8 +106,7 @@ static int cmd_write(int argc, char **argv)
                 gap += 512;
             }
             if (gap > 0) {
-                size_t pn = slr_pad_encode(FILE_ID, t, (uint32_t)(gap - SLR_REC_HEADER_SIZE), rec,
-                                           SLR_RECORD_MAX((size_t)npx));
+                size_t pn = slr_pad_encode(FILE_ID, t, (uint32_t)(gap - SLR_REC_HEADER_SIZE), rec, cap);
                 if (pn != gap) {
                     die("pad encode failed");
                 }
@@ -433,6 +436,7 @@ static int cmd_selftest(void)
         CHECK(res.frames == (unsigned)((len >= 64) + (len >= 100)));
         if (!clean) {
             CHECK(res.err == SLR_E_SHORT);
+            CHECK(res.bad == (len < 64 ? 32u : len < 100 ? 64u : 100u));
         }
     }
     {
