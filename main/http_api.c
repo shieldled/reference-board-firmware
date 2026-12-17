@@ -241,7 +241,11 @@ static cJSON *config_json(const fw_settings_t *s)
     cJSON_AddStringToObject(o, "led_type", s->rgbw ? "rgbw" : "rgb");
     cJSON_AddNumberToObject(o, "leds", s->leds);
     cJSON_AddNumberToObject(o, "max_leds", config_max_leds(s->rgbw));
-    cJSON_AddBoolToObject(o, "psk_change", CONFIG_FW_API_ALLOW_PSK_CHANGE);
+#if CONFIG_FW_API_ALLOW_PSK_CHANGE
+    cJSON_AddBoolToObject(o, "psk_change", true);
+#else
+    cJSON_AddBoolToObject(o, "psk_change", false);
+#endif
     cJSON_AddNumberToObject(o, "brightness", s->brightness);
     cJSON_AddNumberToObject(o, "port", s->sn_port);
     return o;
@@ -865,8 +869,8 @@ static esp_err_t h_playback_put(httpd_req_t *req)
         return http_send_error(req, 400, "bad autoplay name");
     }
     char file[65] = "", auto_name[65] = "";
-    if (name != NULL) {
-        strlcpy(file, name->valuestring, sizeof(file));
+    if (name != NULL && strlcpy(file, name->valuestring, sizeof(file)) >= sizeof(file)) {
+        file[0] = '\0'; /* too long: refused below as a bad file name */
     }
     if (autoplay != NULL) {
         strlcpy(auto_name, autoplay->valuestring, sizeof(auto_name));
