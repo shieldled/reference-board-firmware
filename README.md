@@ -33,6 +33,7 @@ network it has an HTTP API and a control page.
 - [Demo effects](docs/demo-effects.md)
 - [LED output engine](docs/led-engine.md)
 - [Frame memory layout](docs/frame-layout.md)
+- [SLR recordings](docs/slr-format.md): the recording file format
 - [RAM layout](docs/memory.md)
 - [Flash layout and partitions](docs/partitions.md)
 - [ShieldNet](docs/shieldnet.md)

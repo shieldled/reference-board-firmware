@@ -9,6 +9,7 @@
 | [Demo effects](demo-effects.md) | The built-in effects and their speed |
 | [LED output engine](led-engine.md) | LCD_CAM + GDMA, WS281x timing, DMA buffers |
 | [Frame memory layout](frame-layout.md) | A pixel frame from the network to the data lines, byte by byte |
+| [SLR recordings](slr-format.md) | The .slr file format: header, records, end of data |
 | [RAM layout](memory.md) | Internal RAM and PSRAM use, buffers, tasks and stacks |
 | [Flash layout and partitions](partitions.md) | Partition table, NVS namespaces and keys, factory reset, production layouts |
 | [ShieldNet](shieldnet.md) | Socket, mDNS, geometry, buffer sizing, tasks |
@@ -30,6 +31,8 @@ main/http_api.c     station HTTP API; auth.c sessions; http_util.c helpers
 main/button.c, status_led.c, sd_card.c, oled.c
 main/www/           provision.html, index.html (embedded)
 components/shieldnet/  libshieldnet submodule + IDF component
+components/slr/        .slr record codec library (portable C, also built on the host)
 tools/torture.py    soak test: random full frames at a fixed rate, logs board health to CSV
 tools/frame_sizes.py  oversized, malformed and truncated pixel frames against a board
+tools/slr.py        .slr reference reader/writer: info, verify, extract, synth
 ```

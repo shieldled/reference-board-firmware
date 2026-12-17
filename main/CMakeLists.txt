@@ -6,7 +6,7 @@ idf_component_register(
          "status_led.c" "button.c" "sd_card.c" "oled.c"
     INCLUDE_DIRS "."
     EMBED_FILES "www/index.html" "www/provision.html"
-    PRIV_REQUIRES shieldnet esp_lcd bootloader_support esp_wifi esp_netif esp_event esp_http_server esp_timer
+    PRIV_REQUIRES shieldnet slr esp_lcd bootloader_support esp_wifi esp_netif esp_event esp_http_server esp_timer
                   esp_app_format nvs_flash lwip esp_driver_gpio esp_mm
                   esp_driver_i2c fatfs sdmmc esp_driver_sdmmc vfs
 )

@@ -6,6 +6,7 @@
 #                                files keep your ownership)
 #   make flash PORT=/dev/ttyACM0
 #   make monitor PORT=/dev/ttyACM0
+#   make host-test               .slr codec and tool tests (host cc + python3)
 
 SHELL := /bin/bash
 
@@ -17,7 +18,7 @@ PORT       ?= /dev/ttyACM0
 IDF_ENV = if [ -f "$(IDF_EXPORT)" ]; then . "$(IDF_EXPORT)" >/dev/null 2>&1; fi;
 
 .DEFAULT_GOAL := build
-.PHONY: build docker-build flash monitor clean submodules
+.PHONY: build docker-build flash monitor clean submodules host-test
 
 submodules:
 	@test -f components/shieldnet/libshieldnet/shieldnet.cmake || git submodule update --init
@@ -37,3 +38,6 @@ monitor:
 
 clean:
 	rm -rf "$(BUILD_DIR)"
+
+host-test: submodules
+	PYTHONDONTWRITEBYTECODE=1 ASAN_OPTIONS=detect_leaks=0 python3 -m unittest discover -s tools -p 'test_slr.py' -v
