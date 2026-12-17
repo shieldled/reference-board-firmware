@@ -399,7 +399,12 @@ async function loadFiles() {
       const dl = document.createElement('button'); dl.className = 'secondary small'; dl.textContent = 'Get';
       dl.onclick = () => download(f.name);
       const rm = document.createElement('button'); rm.className = 'secondary small'; rm.textContent = 'Delete';
-      rm.onclick = async () => { if (confirm('Delete ' + f.name + '?')) { await api('DELETE', '/api/sd/' + f.name).catch(e => msg(e.message)); loadFiles(); } };
+      rm.onclick = async () => { if (confirm('Delete ' + f.name + '?')) { await api('DELETE', '/api/sd/' + encodeURIComponent(f.name)).catch(e => msg(e.message)); loadFiles(); } };
+      /* Names the API cannot address (see sd_name in http_api.c) */
+      if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/.test(f.name)) {
+        dl.disabled = rm.disabled = true;
+        dl.title = rm.title = 'Name not supported over HTTP';
+      }
       li.append(name, sz, dl, rm);
       return li;
     });
@@ -423,7 +428,7 @@ async function loadFiles() {
 }
 
 async function download(name) {
-  const r = await fetch('/api/sd/' + name, { headers: { Authorization: 'Bearer ' + token } });
+  const r = await fetch('/api/sd/' + encodeURIComponent(name), { headers: { Authorization: 'Bearer ' + token } });
   if (!r.ok) { msg('Download failed'); return; }
   const url = URL.createObjectURL(await r.blob());
   const a = document.createElement('a'); a.href = url; a.download = name; a.click();
