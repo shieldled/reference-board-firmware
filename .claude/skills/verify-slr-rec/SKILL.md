@@ -24,7 +24,9 @@ Intent: plan 002 "Design" and the header comments of `main/slr_rec.h`.
 | P1, P2, P3, P4 | exit 0 | about 15 s each |
 | P3t | exit 12, `Invariant Inv3t is violated` (a timed-out stop leaves the file open; expected by design, not a bug) | seconds |
 | P5 | exit 0 (button task only) | about 1 min |
-| P5b | exit 0 (button and esp_timer tasks; not in check.sh) | about 4 min |
+| P5b | exit 0 (button and esp_timer tasks; run by hand) | about 4 min |
+
+P5b is not in check.sh because it takes about 4 minutes. Inv2 to Inv4 (P1 to P4) are checked only with no unmounter (`Unm = {}`); only P5 and P5b include unmounters.
 
 Do not run two TLC runs at once: the runner shares temporary module files.
 
@@ -37,8 +39,8 @@ Diff the covered files against the sync commit, update each affected action from
 | Action | Code | Atomic unit | Guarded state |
 |---|---|---|---|
 | AgOn, AgGen, AgTake, AgSend, AgSendFail | `slr_rec_push` main/slr_rec.c:389 | one atomic load, one queue op | s_on, s_gen, s_free, s_work |
-| WrRecv, WrStart, WrFrame, WrErr, WrFin1-3, WrStop1-4 | writer_task, on_start, on_frame, finish main/slr_rec.c:221-360 | one queue receive, one atomic store, close, one locked region | s_on, s_done_ticket, s_stop_queued, busy slot |
-| HtS1-HtS7, HtS6Fail | `start_locked` main/slr_rec.c:465 | mutex take, one locked region, atomic add, queue send | s_ctl, s_gen, s_work, busy slot |
+| WrRecv, WrStart, WrFrame, WrErr, WrFin1-3, WrStop1-4 | writer_task, on_start, on_frame, finish main/slr_rec.c:221-370 | one queue receive, one atomic store, close, one locked region | s_on, s_done_ticket, s_stop_queued, busy slot |
+| HtS1-HtS7 (HtS3 tests only `s_stop_queued`, not `s_on`), HtS6Fail | `start_locked` main/slr_rec.c:465 | mutex take, one locked region, atomic add, queue send | s_ctl, s_gen, s_work, busy slot |
 | T1-T6, RetTrue, RetFalse | `slr_rec_stop_reason` main/slr_rec.c:565 | as above | s_stop_queued, s_done_ticket, s_stop_sem |
 | U0-U3, U3F | `sd_card_unmount` main/sd_card.c:101 | one compare-exchange | SD_CLOSING |
 
@@ -52,7 +54,7 @@ File contents, timing (5 s, 1 s sync), PAD and END records, the HTTP handlers an
 
 ## Coverage
 
-`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `b9300e00f08a4a1e9f36310a50e6d32c16246c99`.
+`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `c5ce3cdd35788f6ec1b34055283fa3e401286b51`.
 
 ## Changing the promise on purpose
 

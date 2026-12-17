@@ -76,10 +76,10 @@ WrFin2 \* finish: fsync, close(fd)
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
 WrFin3 \* finish: under slr_files_lock, slr_files_set_busy(SLR_USER_REC, NULL)
     == /\ pc["Wr"] = "fin3" /\ busy' = FALSE /\ pc' = [pc EXCEPT !["Wr"] = wRet] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
-WrStop2 \* STOP: atomic_store(&s_done_ticket, item.ticket)
-    == /\ pc["Wr"] = "stop2" /\ doneT' = wItemT /\ pc' = [pc EXCEPT !["Wr"] = "stop3"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
-WrStop3 \* STOP: clear s_stop_queued
-    == /\ pc["Wr"] = "stop3" /\ stopQ' = FALSE /\ pc' = [pc EXCEPT !["Wr"] = "stop4"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
+WrStop2 \* STOP: clear s_stop_queued
+    == /\ pc["Wr"] = "stop2" /\ stopQ' = FALSE /\ pc' = [pc EXCEPT !["Wr"] = "stop3"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
+WrStop3 \* STOP: atomic_store(&s_done_ticket, item.ticket)
+    == /\ pc["Wr"] = "stop3" /\ doneT' = wItemT /\ pc' = [pc EXCEPT !["Wr"] = "stop4"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
 WrStop4 \* STOP: xSemaphoreGive(s_stop_sem)
     == /\ pc["Wr"] = "stop4" /\ sem' = (IF sem < 1 THEN sem + 1 ELSE sem) /\ pc' = [pc EXCEPT !["Wr"] = "idle"]
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
@@ -93,9 +93,9 @@ HtS2 \* if (!sd_card_is_mounted()) return ESP_ERR_NOT_FOUND
        /\ IF sd = "M" THEN (pc' = [pc EXCEPT !["Ht"] = "s3"] /\ UNCHANGED ctl)
           ELSE (pc' = [pc EXCEPT !["Ht"] = "idle"] /\ ctl' = "none")
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen>>
-HtS3 \* atomic_load(&s_stop_queued) || atomic_load(&s_on) -> ESP_ERR_INVALID_STATE
+HtS3 \* atomic_load(&s_stop_queued) -> ESP_ERR_INVALID_STATE (s_on is not tested: the busy slot covers it)
     == /\ pc["Ht"] = "s3"
-       /\ IF ~stopQ /\ ~on THEN (pc' = [pc EXCEPT !["Ht"] = "s4"] /\ UNCHANGED ctl)
+       /\ IF ~stopQ THEN (pc' = [pc EXCEPT !["Ht"] = "s4"] /\ UNCHANGED ctl)
           ELSE (pc' = [pc EXCEPT !["Ht"] = "idle"] /\ ctl' = "none")
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen>>
 HtS4 \* under slr_files_lock: user_busy check, open(O_EXCL), set_busy

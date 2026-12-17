@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrRec model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=b9300e00f08a4a1e9f36310a50e6d32c16246c99
+SYNC=c5ce3cdd35788f6ec1b34055283fa3e401286b51
 D=verification/slr-rec
 fail=0
 
@@ -9,7 +9,7 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/slr_rec.c 6039feaf9bcdd83b98ce71c0cd986f24b9ab53fb
+main/slr_rec.c d681d187b56cf16f787c3e167ca909b54c82c24a
 main/sd_card.c 2a30963318de0ed057b9a4c70e2aecce2a3f72c2
 main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_rec.h 0fcc6b395cd9b2727df1cbb861aa5b395a0758ee
