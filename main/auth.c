@@ -23,6 +23,7 @@ typedef struct {
     int64_t  expires_s;
 } slot_t;
 
+static StaticSemaphore_t s_lock_buf; /* static: creating the mutex cannot fail */
 static SemaphoreHandle_t s_lock;
 static slot_t s_slots[SLOTS];
 static int s_failures;
@@ -32,7 +33,7 @@ static int64_t now_s(void) { return esp_timer_get_time() / 1000000; }
 
 void auth_init(void)
 {
-    s_lock = xSemaphoreCreateMutex();
+    s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
 }
 
 int auth_retry_after(void)

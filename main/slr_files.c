@@ -14,6 +14,7 @@
 
 #define PATH_CAP (sizeof(SD_MOUNT_POINT) + 66)
 
+static StaticSemaphore_t s_lock_buf; /* static: creating the mutex cannot fail */
 static SemaphoreHandle_t s_lock;
 static char s_busy[SLR_USER_COUNT][PATH_CAP];
 
@@ -38,7 +39,7 @@ bool slr_name_valid(const char *name)
 void slr_files_init(void)
 {
     if (s_lock == NULL) {
-        s_lock = xSemaphoreCreateMutex();
+        s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
     }
 }
 

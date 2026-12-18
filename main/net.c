@@ -30,6 +30,7 @@ static uint32_t s_retry_ms = RETRY_MIN_MS;
 static char s_hostname[32];
 static char s_ap_ssid[33];
 static char s_ssid[CFG_SSID_MAX + 1];
+static StaticSemaphore_t s_scan_lock_buf; /* static: creating the mutex cannot fail */
 static SemaphoreHandle_t s_scan_lock;
 
 const char *net_hostname(void)
@@ -136,7 +137,7 @@ esp_err_t net_start_ap(const char *pass)
     ESP_RETURN_ON_ERROR(wifi_init(), TAG, "wifi");
     ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_ap_event, NULL),
                         TAG, "events");
-    s_scan_lock = xSemaphoreCreateMutex();
+    s_scan_lock = xSemaphoreCreateMutexStatic(&s_scan_lock_buf);
 
     uint8_t m[6];
     esp_read_mac(m, ESP_MAC_WIFI_STA);
