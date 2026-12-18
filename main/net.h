@@ -25,9 +25,7 @@ typedef void (*net_ip_cb_t)(const esp_netif_ip_info_t *ip);
 
 /* Provisioning: AP+STA (STA only to scan). pass NULL or "" = open network. */
 esp_err_t net_start_ap(const char *pass);
-/* Station with the stored credentials; reconnects forever. Credentials on
- * trial (config_try_wifi) that get no address in 60 s, or that the driver
- * refuses, are replaced by the previous ones, and the board restarts. */
+/* Station with the stored credentials; reconnects forever. */
 esp_err_t net_start_sta(net_ip_cb_t cb);
 
 net_state_t net_get_state(void);
