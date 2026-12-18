@@ -129,6 +129,20 @@ class DnsReplyTest(unittest.TestCase):
         self.assertEqual((ret, reply[6:8]), (242, b"\x00\x0a"))
         self.assertEqual(self.run_c(query(*[("a", A)] * 11))[0], -1)  # 265 bytes > 256
 
+    def test_reply_exactly_full(self):
+        # 96 bytes of questions (the AAAA one takes no answer) + 10 answers = 256 = REPLY_MAX
+        req = query(*[("a", A)] * 10, ("abcdefgh", AAAA))
+        self.assertEqual(self.run_c(req), (256, answered(req, 0x8100, 96, [12 + 7 * i for i in range(10)]), ["a"] * 10))
+
+    def test_header_only(self):
+        req = header(0x0100, 0)  # 12 bytes, no question
+        self.assertEqual(self.run_c(req), (12, answered(req, 0x8100, 12, []), []))
+
+    def test_authority_dropped(self):
+        ns = b"\x00" + struct.pack(">HHIH", 2, 1, 0, 0)  # an NS record, after the question
+        req = header(0x0100, 1, ns=1) + name("example.com") + struct.pack(">HH", A, 1) + ns
+        self.assertEqual(self.run_c(req), (45, answered(req, 0x8100, 29, [12]), ["example.com"]))
+
     # ---- no reply ----
 
     def test_opcode(self):
@@ -149,7 +163,12 @@ class DnsReplyTest(unittest.TestCase):
     def test_question_past_end(self):
         self.assertEqual(self.run_c(header(0x0100, 1) + name("example.com") + b"\x00"), NO_REPLY)
 
+    def test_question_one_byte_short(self):
+        self.assertEqual(self.run_c(header(0x0100, 1) + name("example.com") + b"\x00\x01\x00"), NO_REPLY)
+
     def test_compression_pointer(self):
+        # A pointer byte (0xC0) is also refused by the bytes-left and 128-byte name checks,
+        # so deleting len > 63 alone leaves this green; test_label_over_63 pins len > 63.
         self.assertEqual(self.run_c(header(0x0100, 1) + b"\xc0\x0c" + struct.pack(">HH", A, 1)), NO_REPLY)
 
     def test_label_over_63(self):
