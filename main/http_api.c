@@ -198,12 +198,12 @@ static esp_err_t h_login(httpd_req_t *req)
         return http_rejected(req);
     }
     char token[AUTH_TOKEN_HEX_LEN + 1];
-    auth_result_t r = auth_login(http_json_str(body, "password"), token, sizeof(token));
+    auth_result_t r = auth_login(httpd_req_to_sockfd(req), http_json_str(body, "password"), token, sizeof(token));
     http_json_wipe(body, "password");
     cJSON_Delete(body);
     if (r == AUTH_THROTTLED) {
         char after[12];
-        snprintf(after, sizeof(after), "%d", auth_retry_after());
+        snprintf(after, sizeof(after), "%d", auth_retry_after(httpd_req_to_sockfd(req)));
         httpd_resp_set_hdr(req, "Retry-After", after);
         return http_send_error(req, 429, "too many attempts, try later");
     }
@@ -536,7 +536,7 @@ static esp_err_t h_password(httpd_req_t *req)
     int status = 200;
     const char *msg = NULL;
     /* Throttled like /api/login: a stolen token is no password oracle. */
-    auth_result_t ar = auth_verify(cur);
+    auth_result_t ar = auth_verify(httpd_req_to_sockfd(req), cur);
     if (ar == AUTH_THROTTLED) {
         status = 429;
         msg = "too many attempts, try later";
