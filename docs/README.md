@@ -31,6 +31,7 @@ main/leds.c         4 outputs over LCD_CAM + GDMA: render task, frame buffer, OE
 main/leds_tail.h    frame length rules: black out LEDs past a shorter layout (host-tested)
 main/effects.c      demo effects
 main/http_api.c     station HTTP API; auth.c sessions; http_util.c helpers
+main/auth_throttle.h  login throttle: per client address, shared budget (host-tested)
 main/button.c, status_led.c, sd_card.c, oled.c
 main/sd_replace.c   SD upload replace: journalled swap, recovered at mount (host-tested)
 main/slr_files.c    which .slr files are open (recorder, player), shared by the file API
@@ -43,8 +44,10 @@ tools/torture.py    soak test: random full frames at a fixed rate, logs board he
 tools/frame_sizes.py  oversized, malformed and truncated pixel frames against a board
 tools/slr.py        .slr reference reader/writer: info, verify, extract, synth
 tools/test_*.py     host tests (make host-test): test_slr.py, test_sd_replace.py,
-                    test_slr_rec.py, test_leds_tail.py, test_dns.py
+                    test_slr_rec.py, test_leds_tail.py, test_dns.py,
+                    test_auth_throttle.py
 tools/*_check.c     their C harnesses, built with ASan/UBSan: slr_check.c,
                     sd_replace_check.c, slr_rec_check.c, leds_tail_check.c,
-                    dns_check.c
+                    dns_check.c,
+                    auth_throttle_check.c
 ```

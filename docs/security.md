@@ -11,8 +11,14 @@
 - The firmware wipes the PSK and passwords from its own buffers. Copies in
   esp_http_server's receive buffers and lwIP's packet buffers are freed
   without being wiped.
-- The login throttle is per device, not per client: a host on the LAN can keep
-  the admin locked out by sending wrong passwords.
+- The login throttle is per client address, so one host sending wrong
+  passwords cannot lock out another. All addresses share one budget of wrong
+  passwords, so guessing from many addresses is no faster than from one. Two
+  or more addresses guessing together (one LAN host can use several) can
+  keep that budget spent: an address that has not logged in since the last
+  restart (every address, right after a restart) is then refused until they
+  stop. Clients behind one NAT or proxy address share a throttle, and so
+  does a host that takes over the admin's IP address.
 - NVS is not encrypted by default, so anyone who can read the flash can read
   `k_dev`. For production, enable flash encryption and NVS encryption. That
   burns eFuses, which is why it is not on by default here.
@@ -87,9 +93,10 @@ the others are configuration, tooling or testing.
   every unprovisioned boot (`main/app_main.c`). Remove that line, or set the
   log level to ERROR (`CONFIG_LOG_DEFAULT_LEVEL_ERROR`), if anyone can attach
   to the USB port.
-- [ ] **Login throttling per client (not implemented).** The throttle is per
-  device: any LAN host can keep the admin locked out. Throttle per source
-  address, or accept the risk on trusted networks.
+- [ ] **Login lockout by several addresses.** The throttle is per client
+  address, but two or more addresses guessing together (one LAN host can
+  use several) can keep out every address that has not logged in since the
+  last restart. Keep the API network to hosts you trust, or accept the risk.
 - [ ] **Unauthenticated endpoints.** `/api/info` and `/api/status` show the
   SSID, IP, device ID and counters to anyone on the LAN. Put them behind login
   if that matters for your installations.

@@ -18,9 +18,13 @@ and the server waits at most 1 s for each receive or send on a connection.
 Authenticated calls send
 `Authorization: Bearer <token>`, using the token from `/api/login`. Tokens are
 kept in RAM: there are 4 slots, each valid for 12 h, and a restart logs everyone
-out. After 3 wrong passwords, the wait before each further attempt doubles, up
-to 5 minutes. The same throttle applies to the current-password check in
-`PUT /api/password`.
+out. Wrong passwords are throttled per client address: after 3 from one
+address, the wait before each further attempt from it doubles, up to 5
+minutes, and other addresses are not slowed. All addresses together get 24
+wrong passwords, then one more every 5 minutes; while that budget is spent,
+only addresses that logged in since the last restart may try. A throttled
+attempt is refused before the password is checked, even the right one. The
+same throttle applies to the current-password check in `PUT /api/password`.
 
 | Method and path | Auth | Body → response |
 |---|---|---|

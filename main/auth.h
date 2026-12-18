@@ -19,12 +19,14 @@ typedef enum {
 } auth_result_t;
 
 void auth_init(void);
-/* On AUTH_OK writes a NUL-terminated token into token (AUTH_TOKEN_HEX_LEN + 1). */
-auth_result_t auth_login(const char *password, char *token, size_t cap);
+/* sockfd is the request's socket (httpd_req_to_sockfd): wrong passwords are
+ * throttled per client address (auth_throttle.h). On AUTH_OK writes a
+ * NUL-terminated token into token (AUTH_TOKEN_HEX_LEN + 1). */
+auth_result_t auth_login(int sockfd, const char *password, char *token, size_t cap);
 /* The admin password check behind both, with the same throttle. */
-auth_result_t auth_verify(const char *password);
-/* Seconds until another attempt is accepted (0 = now). */
-int auth_retry_after(void);
+auth_result_t auth_verify(int sockfd, const char *password);
+/* Seconds until the client on sockfd may try again (0 = now). */
+int auth_retry_after(int sockfd);
 bool auth_check(const char *token);
 void auth_logout(const char *token);
 void auth_logout_all(void);

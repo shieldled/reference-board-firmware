@@ -7,15 +7,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "esp_timer.h"
+#include "lwip/sockets.h"
 #include "sodium.h"
 
+#include "auth_throttle.h"
 #include "config.h"
 
 #define SLOTS 4
-/* After FREE_FAILURES wrong passwords, each further attempt waits a delay that
- * doubles up to MAX_DELAY_S. */
-#define FREE_FAILURES 3
-#define MAX_DELAY_S   300
 
 typedef struct {
     bool     used;
@@ -26,8 +24,7 @@ typedef struct {
 static StaticSemaphore_t s_lock_buf; /* static: creating the mutex cannot fail */
 static SemaphoreHandle_t s_lock;
 static slot_t s_slots[SLOTS];
-static int s_failures;
-static int64_t s_next_try_s;
+static auth_thr_t s_thr;
 
 static int64_t now_s(void) { return esp_timer_get_time() / 1000000; }
 
@@ -36,44 +33,70 @@ void auth_init(void)
     s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
 }
 
-int auth_retry_after(void)
+/* The client's address, IPv4 mapped into IPv6; all zero when unknown (such
+ * clients share one throttle entry). */
+static void peer_of(int sockfd, uint8_t addr[16])
 {
-    int64_t d = s_next_try_s - now_s();
-    return d > 0 ? (int)d : 0;
+    struct sockaddr_storage ss;
+    socklen_t len = sizeof(ss);
+    memset(addr, 0, 16);
+    if (getpeername(sockfd, (struct sockaddr *)&ss, &len) != 0) {
+        return;
+    }
+#if LWIP_IPV6
+    if (ss.ss_family == AF_INET6) {
+        memcpy(addr, &((struct sockaddr_in6 *)&ss)->sin6_addr, 16);
+        return;
+    }
+#endif
+    if (ss.ss_family == AF_INET) {
+        addr[10] = 0xff;
+        addr[11] = 0xff;
+        memcpy(addr + 12, &((struct sockaddr_in *)&ss)->sin_addr, 4);
+    }
 }
 
-/* Called with s_lock held: one attempt at a time. */
-static auth_result_t verify_locked(const char *password)
+int auth_retry_after(int sockfd)
 {
-    if (auth_retry_after() > 0) {
+    uint8_t addr[16];
+    peer_of(sockfd, addr);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int64_t w = auth_thr_wait(&s_thr, addr, now_s());
+    xSemaphoreGive(s_lock);
+    return (int)w;
+}
+
+/* Called with s_lock held: one attempt at a time. A throttled client is
+ * refused before its password is checked, even the right one. */
+static auth_result_t verify_locked(const uint8_t addr[16], const char *password)
+{
+    if (auth_thr_wait(&s_thr, addr, now_s()) > 0) {
         return AUTH_THROTTLED;
     }
     if (!config_check_password(password)) {
-        s_failures++;
-        if (s_failures >= FREE_FAILURES) {
-            int shift = s_failures - FREE_FAILURES;
-            int delay = shift > 8 ? MAX_DELAY_S : (1 << shift);
-            s_next_try_s = now_s() + (delay > MAX_DELAY_S ? MAX_DELAY_S : delay);
-        }
+        auth_thr_failed(&s_thr, addr, now_s());
         return AUTH_BAD_PASSWORD;
     }
-    s_failures = 0;
-    s_next_try_s = 0;
+    auth_thr_ok(&s_thr, addr, now_s());
     return AUTH_OK;
 }
 
-auth_result_t auth_verify(const char *password)
+auth_result_t auth_verify(int sockfd, const char *password)
 {
+    uint8_t addr[16];
+    peer_of(sockfd, addr);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    auth_result_t r = verify_locked(password);
+    auth_result_t r = verify_locked(addr, password);
     xSemaphoreGive(s_lock);
     return r;
 }
 
-auth_result_t auth_login(const char *password, char *token, size_t cap)
+auth_result_t auth_login(int sockfd, const char *password, char *token, size_t cap)
 {
+    uint8_t addr[16];
+    peer_of(sockfd, addr);
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    auth_result_t r = verify_locked(password);
+    auth_result_t r = verify_locked(addr, password);
     if (r != AUTH_OK) {
         xSemaphoreGive(s_lock);
         return r;
