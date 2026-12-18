@@ -90,9 +90,12 @@ static const char *step(sim_t *m, size_t nbits, bool output, tx_t tx)
     if (output && !m->oe) {
         m->oe = true;
     }
-    const size_t send_bits = leds_tail_send_bits(&m->tail, nbits);
+    const size_t send_bits = leds_tail_send_bits(&m->tail, nbits, m->oe);
     if (send_bits < nbits || send_bits > m->max) {
         return "frame length out of range";
+    }
+    if (!m->oe && send_bits != nbits) {
+        return "frame padded with OE released";
     }
     if (send_bits != nbits && nbits == m->run_bits && m->run >= PADS) {
         return "frame longer than needed";
@@ -142,17 +145,21 @@ typedef struct {
     size_t to;    /* bits of the frames after */
     bool output;  /* output on for the frames after */
     int lost;     /* frames after lost on the wire, the first ones */
+    int off;      /* >0: first the output goes off (its black frame, at
+                     "from", lost on the wire), then this many frames at "to"
+                     with OE released, then the frames after */
 } tail_case_t;
 
 static const tail_case_t CASES[] = {
-    { "300 RGB -> 100 RGB", 300 * 24, 100 * 24, true, 0 },
-    { "300 RGBW -> 300 RGB", 300 * 32, 300 * 24, true, 0 },
-    { "300 RGB -> 300 RGBW", 300 * 24, 300 * 32, true, 0 },
-    { "1024 RGB -> 1 RGB", 1024 * 24, 1 * 24, true, 0 },
-    { "300 RGB -> 100 RGB output off", 300 * 24, 100 * 24, false, 0 },
-    { "restart into 100 RGB", 0, 100 * 24, true, 0 },
-    { "300 RGB -> 100 RGB, 2 frames lost", 300 * 24, 100 * 24, true, LOST_MAX },
-    { "restart into 100 RGB, 2 frames lost", 0, 100 * 24, true, LOST_MAX },
+    { "300 RGB -> 100 RGB", 300 * 24, 100 * 24, true, 0, 0 },
+    { "300 RGBW -> 300 RGB", 300 * 32, 300 * 24, true, 0, 0 },
+    { "300 RGB -> 300 RGBW", 300 * 24, 300 * 32, true, 0, 0 },
+    { "1024 RGB -> 1 RGB", 1024 * 24, 1 * 24, true, 0, 0 },
+    { "300 RGB -> 100 RGB output off", 300 * 24, 100 * 24, false, 0, 0 },
+    { "restart into 100 RGB", 0, 100 * 24, true, 0, 0 },
+    { "300 RGB -> 100 RGB, 2 frames lost", 300 * 24, 100 * 24, true, LOST_MAX, 0 },
+    { "restart into 100 RGB, 2 frames lost", 0, 100 * 24, true, LOST_MAX, 0 },
+    { "300 RGB, output off, -> 100 RGB, output on", 300 * 24, 100 * 24, true, 0, PADS + 2 },
 };
 
 static int run_cases(void)
@@ -168,6 +175,11 @@ static int run_cases(void)
         for (int i = 0; why == NULL && t->from != 0 && i < PADS + NBUF_MAX; i++) {
             frame++;
             why = step(&m, t->from, true, SHOWN);
+        }
+        /* Output off: the black frame, then frames the strips never see. */
+        for (int i = 0; why == NULL && t->off > 0 && i <= t->off; i++) {
+            frame++;
+            why = step(&m, i == 0 ? t->from : t->to, false, i == 0 ? LOST : SHOWN);
         }
         /* Then "to" until its frames are no longer padded. */
         for (int i = 0; why == NULL && i <= PADS; i++) {
