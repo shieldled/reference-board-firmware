@@ -109,8 +109,13 @@ resets); then the board restarts unchanged: hold the button again.
 `write-flash @flash_args` writes only the bootloader, the partition table and
 the app, so NVS, and the provisioning, survive a reflash.
 
-If `nvs_flash_init` reports that NVS has no free pages or was written by a
-newer format, the firmware erases the partition and starts unprovisioned.
+If `nvs_flash_init` reports that NVS has no free pages (the `nvs` partition
+was truncated, for example by a partition table that changed its size) or
+was written in a newer format (firmware built with an older ESP-IDF flashed
+over a newer one), the firmware erases the partition and starts
+unprovisioned. Everything is lost as in a factory reset, and the unit gets a
+new setup network password, so a password printed on its label no longer
+matches: read the new one on the OLED or the serial console.
 
 ### Sizing
 

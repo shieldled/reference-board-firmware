@@ -48,7 +48,8 @@ What else affects the output:
 
 - **Brightness** (0–255) scales everything sent to the strips, controller
   frames and demo effects alike. The control page slider saves it. A
-  controller's SET_BRIGHTNESS applies until the next restart.
+  controller's SET_BRIGHTNESS applies until the next restart, or until
+  brightness is set again with the slider or with `PUT /api/config`.
 - **Output enable.** A controller can switch the outputs off (SET_OUTPUT). The
   strips are sent black first, then OE is released, because the LEDs hold their
   last colour. Switching back on restores the picture. This is not saved.

@@ -17,7 +17,9 @@
   `k_dev`. For production, enable flash encryption and NVS encryption. That
   burns eFuses, which is why it is not on by default here.
 - The provisioning AP password is stored for each unit so that it can be
-  printed on a label. A factory reset generates a new one.
+  printed on a label. A factory reset, or the automatic erase of an NVS
+  partition the firmware cannot read
+  ([Flash layout](partitions.md#factory-reset)), generates a new one.
 - That password is 8 digits, chosen to be easy to type. A WPA2 client's
   handshake, once captured, can be brute-forced offline in minutes, which
   exposes the PSK typed into the setup form. WPA3 clients are not exposed to

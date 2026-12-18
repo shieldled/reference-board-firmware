@@ -31,7 +31,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 | `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
 | `POST /api/logout` | ✓ | Ends this token |
 | `GET /api/config` | ✓ | `{"label","led_type","leds","max_leds","brightness","port","psk_change"}` |
-| `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required` (the port takes effect after a restart). A new `led_type` without `leds` clamps the count to that type's maximum |
+| `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required`: true while the saved `port` differs from the port ShieldNet was started with (a new port takes effect after a restart). The output brightness changes only when `brightness` is sent. A new `led_type` without `leds` clamps the count to that type's maximum |
 | `GET /api/demo` | ✓ | `{"on","effect","name","speed"}` |
 | `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}`; `on: true` stops playback |
 | `PUT /api/wifi` | ✓ | `{"ssid","password"}` (`password` omitted: open network), then restart. The network is not tested: the board keeps trying it until it gets an address, so a network that is not in range yet can be stored in advance. With a wrong SSID or password the board cannot be reached until a factory reset (hold the button 5 s or more, then release). Errors: 400 (`ssid: 1-32 characters, password: empty, 8-63 characters or 64 hex digits`, also when `ssid` or `password` is not a string), 500 (`saving failed`) |
