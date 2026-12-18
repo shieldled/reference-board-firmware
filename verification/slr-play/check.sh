@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=e826839ca0ec117756e1b48a12197fec10bc39d9
+SYNC=146468b8fe7e213d7dd16f2d99f4ccc90df9107d
 D=verification/slr-play
 fail=0
 
@@ -13,13 +13,13 @@ main/slr_play.c fc3e0d0e6acbf3134a09a6098929966d1f6fd8ef
 main/slr_play.h bd840b3a1354b91181c3be9d00f7b7ffd545128e
 main/leds.c a0ccf8fe81e016b85767438993f115422eb75570
 main/leds.h c5d0084ced78d099f26fc989afa62d3b1248e2a2
-main/config.c 5ad9aa25683ba10a786484583f436dde1953c6d4
-main/config.h 74ce2af021e98f9c1c683be32f461a9369c2a18c
+main/config.c cd9020e7affc32a1f5059df79f1be6b8cc1dad85
+main/config.h 47dd7edbba90eed620360ae8ffb130bdbf98cbf5
 main/sd_card.c 3474fc924152b0c5ff36b1ebfb2313aa441e5538
 main/slr_rec.c 903c1673c805b45adcaa7a464dbc9c3a00fe95c7
 main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
-main/http_api.c ec1d15ec841abf7ba0ce68415755a866f9e68bae
+main/http_api.c 0a8c2ad01abae66fb75e75493e397466584499e2
 main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
 main/sd_replace.c ce1ceff9a028fe0aac6629b07f13d86e0227cc87
 LIST
