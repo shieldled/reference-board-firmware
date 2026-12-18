@@ -7,7 +7,13 @@
  * rename refuses an existing destination, as FatFs does; with CRASH_AT=k the
  * k-th rename, remove or fclose is not done and the process ends at once
  * (_exit: no stdio flush), as at a power cut between two FatFs operations.
- * With SDR_LIE_AT=n the n-th rename is done and then reported as failed. */
+ * With SDR_LIE_AT=n the n-th rename is done and then reported as failed; with
+ * SDR_FAIL_AT=n it is not done and reported as failed (EIO); with SDR_HALF_AT=n
+ * it is half done and reported as failed: the destination name is added as a
+ * hard link and the source name kept, as FatFs f_rename leaves the directory
+ * when dir_register wrote the new entry and dir_remove of the old one failed
+ * (two entries on one cluster chain). n counts renames whose destination is
+ * free. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,7 +26,7 @@ int __real_rename(const char *from, const char *to);
 int __real_remove(const char *path);
 int __real_fclose(FILE *f);
 
-static long s_ops, s_crash_at = -1, s_renames, s_lie_at = -1, s_lied;
+static long s_ops, s_crash_at = -1, s_renames, s_lie_at = -1, s_fail_at = -1, s_half_at = -1, s_faulted;
 
 static void op(void)
 {
@@ -36,9 +42,17 @@ int __wrap_rename(const char *from, const char *to)
         errno = EEXIST;
         return -1;
     }
-    if (++s_renames == s_lie_at) {
-        __real_rename(from, to); /* done, but reported as failed: a disk error at FatFs's sync */
-        s_lied = 1;
+    ++s_renames;
+    if (s_renames == s_lie_at || s_renames == s_fail_at || s_renames == s_half_at) {
+        if (s_renames == s_lie_at) {
+            __real_rename(from, to); /* done, but reported as failed: a disk error at FatFs's sync */
+        } else if (s_renames == s_half_at) {
+            if (link(from, to) != 0) { /* new entry written, old entry not removed */
+                perror("link");
+                _exit(5);
+            }
+        }
+        s_faulted = 1;
         errno = EIO;
         return -1;
     }
@@ -68,6 +82,14 @@ int main(int argc, char **argv)
     if (c != NULL) {
         s_lie_at = atol(c);
     }
+    c = getenv("SDR_FAIL_AT");
+    if (c != NULL) {
+        s_fail_at = atol(c);
+    }
+    c = getenv("SDR_HALF_AT");
+    if (c != NULL) {
+        s_half_at = atol(c);
+    }
     sd_replace_result_t r;
     if (argc == 4 && strcmp(argv[1], "commit") == 0) {
         r = sd_replace_commit(argv[2], argv[3]);
@@ -77,6 +99,6 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: sd_replace_check commit <dir> <name> | recover <dir>\n");
         return 2;
     }
-    printf("%s ops=%ld lied=%ld\n", names[r], s_ops, s_lied);
+    printf("%s ops=%ld faulted=%ld\n", names[r], s_ops, s_faulted);
     return 0;
 }

@@ -6,7 +6,9 @@
 tools/sd_replace_check.c runs one commit or recover on a directory; rename
 refuses an existing destination as FatFs does, and CRASH_AT=k ends the
 process before its k-th rename/remove/fclose, as a power cut between two
-FatFs operations would. usage: make host-test
+FatFs operations would. SDR_LIE_AT, SDR_FAIL_AT and SDR_HALF_AT=n make the n-th
+rename report failure after taking full effect, no effect, or half effect (both
+names on one file, a hard link here). usage: make host-test
 """
 import os
 import shutil
@@ -19,6 +21,8 @@ OLD = b"old contents\n" * 100
 NEW = b"new contents\n" * 150
 NAME = "clip.slr"
 TMP, BAK, JNL = "~upload.tmp", "~upload.old", "~upload.jnl"
+JR, JN = b"R" + NAME.encode() + b"\n", b"N" + NAME.encode() + b"\n"
+FAULTS = {"lie": "SDR_LIE_AT", "fail": "SDR_FAIL_AT", "half": "SDR_HALF_AT"}
 
 
 class SdReplaceTest(unittest.TestCase):
@@ -58,14 +62,16 @@ class SdReplaceTest(unittest.TestCase):
                     f.write(data)
         return d
 
-    def run_h(self, *args, crash=None, lie=None):
+    def run_h(self, *args, crash=None, lie=None, fail=None, half=None):
         env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
         env.pop("CRASH_AT", None)
-        env.pop("SDR_LIE_AT", None)
+        for var in FAULTS.values():
+            env.pop(var, None)
         if crash is not None:
             env["CRASH_AT"] = str(crash)
-        if lie is not None:
-            env["SDR_LIE_AT"] = str(lie)
+        for kind, n in (("lie", lie), ("fail", fail), ("half", half)):
+            if n is not None:
+                env[FAULTS[kind]] = str(n)
         r = subprocess.run([self.exe, *args], cwd=ROOT, capture_output=True, text=True, env=env)
         out = r.stdout.split()
         self.last_out = out
@@ -234,13 +240,81 @@ class SdReplaceTest(unittest.TestCase):
                 d = self.card(files)
                 rc, res, err = self.run_h("commit", d, NAME, lie=n)
                 self.assertEqual(rc, 0, err)
-                if self.last_out[-1] == "lied=0":
+                if self.last_out[-1] == "faulted=0":
                     break
                 with self.subTest(label, lie_at=n):
                     self.assertNotEqual(res, "OK")
                     self.recover_from(d, allowed)
                 n += 1
             self.assertGreaterEqual(n, 2)
+
+    def test_failed_rename_without_effect(self):
+        """rename() fails and changes nothing: commit removes nothing and leaves the journal; recover puts the old state back."""
+        cases = (
+            ("replace", {NAME: OLD, TMP: NEW}, (OLD,),
+             [{NAME: (OLD, 1), TMP: (NEW, 1), JNL: (JR, 1)},
+              {BAK: (OLD, 1), TMP: (NEW, 1), JNL: (JR, 1)}]),
+            ("new file", {TMP: NEW}, (None,),
+             [{TMP: (NEW, 1), JNL: (JN, 1)}]),
+        )
+        for label, files, allowed, after in cases:
+            for n in range(1, len(after) + 2):  # every rename, then one past the last
+                with self.subTest(label, fail_at=n):
+                    d = self.card(files)
+                    rc, res, err = self.run_h("commit", d, NAME, fail=n)
+                    self.assertEqual(rc, 0, err)
+                    if n > len(after):
+                        self.assertEqual((res, self.last_out[-1]), ("OK", "faulted=0"))
+                        continue
+                    self.assertEqual((res, self.last_out[-1]), ("STUCK", "faulted=1"))
+                    self.assertEqual(self.snapshot(d), after[n - 1])
+                    self.recover_from(d, allowed)
+
+    def test_half_applied_rename(self):
+        """rename() fails having added the new name and kept the old one: nothing is removed, by commit or recover."""
+        cases = (
+            ("replace", {NAME: OLD, TMP: NEW},
+             [{NAME: (OLD, 2), BAK: (OLD, 2), TMP: (NEW, 1), JNL: (JR, 1)},
+              {BAK: (OLD, 1), NAME: (NEW, 2), TMP: (NEW, 2), JNL: (JR, 1)}]),
+            ("new file", {TMP: NEW},
+             [{NAME: (NEW, 2), TMP: (NEW, 2), JNL: (JN, 1)}]),
+        )
+        for label, files, after in cases:
+            for n in range(1, len(after) + 2):  # every rename, then one past the last
+                with self.subTest(label, half_at=n):
+                    d = self.card(files)
+                    rc, res, err = self.run_h("commit", d, NAME, half=n)
+                    self.assertEqual(rc, 0, err)
+                    if n > len(after):
+                        self.assertEqual((res, self.last_out[-1]), ("OK", "faulted=0"))
+                        continue
+                    self.assertEqual((res, self.last_out[-1]), ("STUCK", "faulted=1"))
+                    self.assertEqual(self.snapshot(d), after[n - 1])
+                    rc, res, err = self.run_h("recover", d)
+                    self.assertEqual((rc, res), (0, "STUCK"), err)
+                    self.assertEqual(self.snapshot(d), after[n - 1])
+
+    def test_recover_rename_fault(self):
+        """Recovery's own rename of ~upload.old back to the name fails. A half rename must find ~upload.tmp
+        still there (it is removed after the rename), so the next recover sees three names and stops."""
+        start = {BAK: OLD, TMP: NEW, JNL: JR}
+        cases = (
+            ("fail", {BAK: (OLD, 1), TMP: (NEW, 1), JNL: (JR, 1)}, "RECOVERED"),
+            ("lie", {NAME: (OLD, 1), TMP: (NEW, 1), JNL: (JR, 1)}, "RECOVERED"),
+            ("half", {NAME: (OLD, 2), BAK: (OLD, 2), TMP: (NEW, 1), JNL: (JR, 1)}, "STUCK"),
+        )
+        for kind, after, second in cases:
+            with self.subTest(kind):
+                d = self.card(start)
+                rc, res, err = self.run_h("recover", d, **{kind: 1})
+                self.assertEqual((rc, res, self.last_out[-1]), (0, "STUCK", "faulted=1"), err)
+                self.assertEqual(self.snapshot(d), after)
+                rc, res, err = self.run_h("recover", d)
+                self.assertEqual((rc, res), (0, second), err)
+                if second == "STUCK":
+                    self.assertEqual(self.snapshot(d), after)
+                else:
+                    self.assert_clean(d, (OLD,))
 
     def test_crash_new_file_with_old_folder_every_point(self):
         files = {TMP: NEW, BAK: {"a.txt": b"a"}}
