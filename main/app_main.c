@@ -45,8 +45,15 @@ static void provisioning_mode(void)
 
 static void station_mode(const fw_settings_t *s)
 {
-    ESP_ERROR_CHECK(net_start_sta(sn_server_on_ip));
-    esp_err_t err = sn_server_start(s->sn_port, s->label);
+    esp_err_t err = net_start_sta(sn_server_on_ip);
+    if (err != ESP_OK) {
+        /* Offline, not a restart loop: the button's factory reset (hold
+         * 5 s, button.c) needs the board to stay up. */
+        ESP_LOGE(TAG, "Wi-Fi not started (%s): staying offline; hold the button 5 s for a factory reset",
+                 esp_err_to_name(err));
+        return;
+    }
+    err = sn_server_start(s->sn_port, s->label);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ShieldNet not started: %s", esp_err_to_name(err));
     }
