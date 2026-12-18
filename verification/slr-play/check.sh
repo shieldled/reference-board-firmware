@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=03dd4261275a8d5efcf9724d5ed74f86f40229fa
+SYNC=e826839ca0ec117756e1b48a12197fec10bc39d9
 D=verification/slr-play
 fail=0
 
