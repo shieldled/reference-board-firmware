@@ -2,6 +2,18 @@
 
 The API is JSON on port 80, and request bodies must be `application/json`.
 
+Every request must name the board in its `Host` header: its IP address,
+`shieldled-<mac>` or `shieldled-<mac>.local` (a final `.` is allowed), with or
+without `:80`, letters in any case. Any other host (another name for the same
+address, such as a router's DNS name or a proxy's, or an IPv6 address) gets
+`403` `host not allowed`. A `POST`, `PUT` or `DELETE` with an `Origin` header
+must come from `http://` and one of those hosts, or it gets `403`
+`origin not allowed`; so does `Origin: null`. A request without `Host`
+(HTTP/1.0) is served. This stops DNS rebinding: a web page on another site
+reaching the board through a visitor's browser. In setup mode the only host is
+`192.168.4.1`, and a request for any other host is redirected (`302`) to
+`http://192.168.4.1/`.
+
 Request bodies are limited by `Content-Length`, checked before any of the body
 is read:
 

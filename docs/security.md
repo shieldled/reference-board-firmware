@@ -30,6 +30,15 @@
   handshake, once captured, can be brute-forced offline in minutes, which
   exposes the PSK typed into the setup form. WPA3 clients are not exposed to
   this. Provision where nobody can listen in, or from a WPA3-capable phone.
+- The HTTP server serves only requests whose `Host` header names the board
+  (its IP address, `shieldled-<mac>` or `shieldled-<mac>.local`), and refuses
+  a `POST`, `PUT` or `DELETE` whose `Origin` is another site. So a web page on
+  another site cannot reach the API or the setup page through a visitor's
+  browser by DNS rebinding, even while the setup network's DNS answers every
+  name with the board's address. A router's DNS name for the board is refused
+  too. A reverse proxy in front of the board must send the board's address as
+  `Host` and drop `Origin`. Any host on the LAN can still read `/api/info` and
+  `/api/status`.
 - ICMP and IP reassembly are disabled in lwIP (transport 9.4, 5.7).
 
 ## Production checklist
@@ -100,9 +109,6 @@ the others are configuration, tooling or testing.
 - [ ] **Unauthenticated endpoints.** `/api/info` and `/api/status` show the
   SSID, IP, device ID and counters to anyone on the LAN. Put them behind login
   if that matters for your installations.
-- [ ] **DNS rebinding (not implemented).** Check the `Host` header against the
-  device's hostname and IP, so a malicious web page cannot reach the API
-  through the user's browser.
 - [ ] **Firmware updates (not implemented).** There is no OTA: the partition
   table has a single factory app. If units must be updated in the field, add
   `ota_0`/`ota_1` partitions, signed images (Secure Boot), and rollback
