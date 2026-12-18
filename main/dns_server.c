@@ -48,7 +48,7 @@ static uint32_t rule_lookup(const char *name, void *ctx)
                 esp_netif_get_ip_info(esp_netif_get_handle_from_ifkey(h->entry[i].if_key), &ip_info);
                 ip.addr = ip_info.ip.addr;
                 break;
-            } else if (h->entry->ip.addr != IPADDR_ANY) {
+            } else if (h->entry[i].ip.addr != IPADDR_ANY) {
                 ip.addr = h->entry[i].ip.addr;
                 break;
             }
@@ -89,6 +89,9 @@ void dns_server_task(void *pvParameters)
         int err = bind(sock, (struct sockaddr *)&dest_addr, sizeof(dest_addr));
         if (err < 0) {
             ESP_LOGE(TAG, "Socket unable to bind: errno %d", errno);
+            close(sock);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            continue;
         }
         ESP_LOGD(TAG, "Socket bound, port %d", DNS_PORT);
 
@@ -101,7 +104,6 @@ void dns_server_task(void *pvParameters)
             // Error occurred during receiving
             if (len < 0) {
                 ESP_LOGE(TAG, "recvfrom failed: errno %d", errno);
-                close(sock);
                 break;
             }
             // Data received
@@ -150,7 +152,11 @@ dns_server_handle_t start_dns_server(dns_server_config_t *config)
     handle->num_of_entries = config->num_of_entries;
     memcpy(handle->entry, config->item, config->num_of_entries * sizeof(dns_entry_pair_t));
 
-    xTaskCreate(dns_server_task, "dns_server", 4096, handle, 5, &handle->task);
+    if (xTaskCreate(dns_server_task, "dns_server", 4096, handle, 5, &handle->task) != pdPASS) {
+        ESP_LOGE(TAG, "Failed to create the DNS task");
+        free(handle);
+        return NULL;
+    }
     return handle;
 }
 
