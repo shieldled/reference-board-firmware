@@ -52,7 +52,7 @@ Diff the covered files against the sync commit, update each affected action from
 | PPub, PNat | `play_step` main/slr_play.c:453, `leds_publish_playback` main/leds.c:503 | one locked region | `s_playback` |
 | S0-S3 | `start_file` main/slr_play.c:228 | mounted check; first locked section (REC check, open); scan; swap locked section | REC/PLAY busy slots, candidate fd |
 | S4a-S5 | `do_start` main/slr_play.c:344 (`config_update_apply`, `leds_set_playback(true)`) | as the demo updater | saved demo, `s_demo`, `s_playback` |
-| HDel, HPut1, HPut2 | `sd_delete`, `sd_put` (wrapped by `h_sd_delete`, `h_sd_put`; the rename is `sd_replace_commit`, main/sd_replace.c) main/http_api.c:785-807, 700-773 | one locked region each | busy slots, files |
+| HDel, HPut1, HPut2 | `sd_delete`, `sd_put` (wrapped by `h_sd_delete`, `h_sd_put`; the rename is `sd_replace_commit`, main/sd_replace.c) main/http_api.c:790-812, 705-778 | one locked region each | busy slots, files |
 | HRec, RecClose, RecClear | `start_locked` main/slr_rec.c:518-530, `finish` main/slr_rec.c | one locked region; close; one locked region | REC busy slot |
 
 ## Bounds and assumptions
@@ -65,7 +65,7 @@ Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its 
 
 ## Coverage
 
-`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `4e4a86bf38f6405eed5bd3b5645e9c07efa991ab`.
+`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `61d2c03750956ce50ca2d1c9193e982f2e829bee`.
 
 ## Changing the promise on purpose
 
