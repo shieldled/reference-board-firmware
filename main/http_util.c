@@ -4,6 +4,7 @@
 
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -18,6 +19,8 @@
 
 #include "auth.h"
 #include "config.h"
+#include "host_check.h"
+#include "net.h"
 #include "sd_card.h"
 
 static const char *TAG = "http";
@@ -102,11 +105,63 @@ esp_err_t http_send_error(httpd_req_t *req, int status, const char *msg)
     return err != ESP_OK ? err : http_rejected(req);
 }
 
-/* Every route's handler: refuses a body over the route's limit before the
- * route sees it (a GET or a body-less POST has a limit of 0). */
+/* A request header for host_check: NULL when absent or empty, "" (refused)
+ * when it does not fit in buf. */
+static const char *hdr_value(httpd_req_t *req, const char *field, char *buf, size_t cap)
+{
+    size_t len = httpd_req_get_hdr_value_len(req, field);
+    if (len == 0) {
+        return NULL;
+    }
+    if (len >= cap || httpd_req_get_hdr_value_str(req, field, buf, cap) != ESP_OK) {
+        return "";
+    }
+    return buf;
+}
+
+/* DNS rebinding (main/host_check.h): true when the request names this board.
+ * Otherwise answers it, with *ret the handler's return value: in setup mode a
+ * redirect to the setup page (what the captive portal answers), else 403. */
+static bool host_allowed(httpd_req_t *req, esp_err_t *ret)
+{
+    esp_netif_ip_info_t ip;
+    char ipstr[16] = "";
+    if (net_get_ip(&ip)) {
+        snprintf(ipstr, sizeof(ipstr), IPSTR, IP2STR(&ip.ip));
+    }
+    const bool setup = net_get_state() == NET_STATE_PROVISIONING;
+    const host_check_names_t names = { .ip = ipstr, .name = setup ? "" : net_hostname() };
+    char host[64], origin[80];
+    host_check_t v = host_check(&names, hdr_value(req, "Host", host, sizeof(host)),
+                                hdr_value(req, "Origin", origin, sizeof(origin)), req->method != HTTP_GET);
+    if (v == HOST_CHECK_OK) {
+        return true;
+    }
+    if (v == HOST_CHECK_BAD_HOST && setup && ipstr[0] != '\0') {
+        char url[32];
+        snprintf(url, sizeof(url), "http://%s/", ipstr);
+        httpd_resp_set_status(req, "302 Found");
+        httpd_resp_set_hdr(req, "Location", url);
+        *ret = httpd_resp_sendstr(req, "Redirecting to the setup page");
+        if (*ret == ESP_OK) {
+            *ret = http_rejected(req);
+        }
+        return false;
+    }
+    *ret = http_send_error(req, 403, v == HOST_CHECK_BAD_HOST ? "host not allowed" : "origin not allowed");
+    return false;
+}
+
+/* Every route's handler: refuses a request that does not name this board
+ * (host_allowed), then a body over the route's limit, before the route sees
+ * it (a GET or a body-less POST has a limit of 0). */
 static esp_err_t guard(httpd_req_t *req)
 {
     const http_route_t *rt = req->user_ctx;
+    esp_err_t ret;
+    if (!host_allowed(req, &ret)) {
+        return ret;
+    }
     if (req->content_len > rt->max_body) {
         return http_send_error(req, 413, rt->max_body == 0 ? "no body expected" : "body too large");
     }

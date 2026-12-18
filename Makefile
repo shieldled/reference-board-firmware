@@ -6,7 +6,7 @@
 #                                files keep your ownership)
 #   make flash PORT=/dev/ttyACM0
 #   make monitor PORT=/dev/ttyACM0
-#   make host-test               .slr codec and tool, SD upload replace, recorder, LED tail, login throttle, captive DNS reply tests (host cc + python3)
+#   make host-test               .slr codec and tool, SD upload replace, recorder, LED tail, login throttle, Host checks, captive DNS reply tests (host cc + python3)
 
 SHELL := /bin/bash
 
