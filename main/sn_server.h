@@ -18,6 +18,8 @@
 typedef struct {
     bool     running;       /* device initialised with a usable k_dev */
     bool     listening;     /* socket bound */
+    bool     failed;        /* device not initialised: not retried until a restart */
+    int      bind_errno;    /* errno of the last failed socket or bind, 0 once bound */
     bool     client;        /* a session is being served */
     uint32_t sessions;      /* sessions served since boot */
     uint64_t frames;        /* PIXEL_FRAMEs accepted */

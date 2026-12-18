@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "esp_check.h"
 #include "esp_heap_caps.h"
@@ -78,7 +79,8 @@ static atomic_int g_want_bind;
 static atomic_int g_want_end;
 static atomic_int g_bound;
 static atomic_bool s_running;
-static bool s_init_failed;          /* sn_rx only: never retried */
+static atomic_bool s_init_failed;   /* sn_rx writes it: never retried */
+static atomic_int s_bind_errno;     /* sn_rx writes it: the last failed open, 0 once bound */
 static TaskHandle_t s_agent_task;
 
 /* Address handover from the event task to sn_rx. */
@@ -119,9 +121,12 @@ static uint64_t read_count(const uint64_t *c)
 static void op_get_geometry(void *ctx, shieldnet_device_geometry_t *out)
 {
     (void)ctx;
+    uint16_t leds;
+    bool rgbw;
+    leds_get_geometry(&leds, &rgbw); /* one layout's count and type, never a mix */
     out->num_strips = BOARD_STRIP_COUNT;
-    out->leds_per_strip = leds_get_count();
-    out->led_bpp = leds_get_rgbw() ? 4 : 3; /* frames still arrive at 4 bytes a pixel */
+    out->leds_per_strip = leds;
+    out->led_bpp = rgbw ? 4 : 3; /* frames still arrive at 4 bytes a pixel */
     out->max_payload = ENVELOPE;
 }
 
@@ -276,6 +281,7 @@ static int open_socket(void)
 {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) {
+        atomic_store(&s_bind_errno, errno);
         ESP_LOGE(TAG, "socket failed (errno %d)", errno);
         return -1;
     }
@@ -287,10 +293,12 @@ static int open_socket(void)
     struct timeval tv = { .tv_sec = 0, .tv_usec = RX_TIMEOUT_MS * 1000 };
     if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) != 0 ||
         bind(fd, (struct sockaddr *)&a, sizeof(a)) != 0) {
+        atomic_store(&s_bind_errno, errno);
         ESP_LOGE(TAG, "bind to port %u failed (errno %d)", s_port, errno);
         close(fd);
         return -1;
     }
+    atomic_store(&s_bind_errno, 0);
     ESP_LOGI(TAG, "listening on UDP port %u", s_port);
     return fd;
 }
@@ -301,6 +309,32 @@ static void *psram_malloc(size_t size)
                                    MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
 }
 
+/* How far device_init got before it failed. */
+typedef enum { INIT_BUFFERS, INIT_LOCKS, INIT_TICK } init_stage_t;
+
+/* Undoes a device_init that failed at `stage`: the tick stopped, the keys
+ * wiped, the locks and the session buffers freed. Before sn_device_locks_init
+ * there is nothing to wipe (sn_device_init_kdev fails before it copies a key)
+ * and sn_device_wipe must not run: it takes rec_lock, which
+ * sn_device_locks_init initialises. */
+static int device_init_failed(init_stage_t stage, const char *why)
+{
+    ESP_LOGE(TAG, "%s: ShieldNet not started, not retried until a restart", why);
+    if (stage >= INIT_TICK) {
+        sn_device_stop_tick();
+    }
+    if (stage >= INIT_LOCKS) {
+        sn_device_wipe(&g_dev);
+        sn_device_locks_free(&g_dev);
+    }
+    free(g_raw);
+    free(g_dec);
+    free(g_decomp);
+    free(g_enc);
+    g_raw = g_dec = g_decomp = g_enc = NULL;
+    return -1;
+}
+
 static int device_init(void)
 {
     g_raw = psram_malloc(NET_BUF);
@@ -308,8 +342,7 @@ static int device_init(void)
     g_decomp = psram_malloc(NET_BUF);
     g_enc = psram_malloc(ENC_BUF);
     if (!g_raw || !g_dec || !g_decomp || !g_enc) {
-        ESP_LOGE(TAG, "no memory for the session buffers");
-        return -1;
+        return device_init_failed(INIT_BUFFERS, "no memory for the session buffers");
     }
     /* KCP segments (up to RCV_WND x ~1.4 KB per session, two sessions during a
      * takeover) go to PSRAM rather than internal RAM. */
@@ -317,8 +350,7 @@ static int device_init(void)
 
     uint8_t k_dev[32], device_id[8];
     if (config_get_kdev(k_dev, device_id) != ESP_OK) {
-        ESP_LOGE(TAG, "no usable k_dev");
-        return -1;
+        return device_init_failed(INIT_BUFFERS, "no usable k_dev");
     }
     /* Start-up secrets from the CSPRNG at every start, never stored
      * (transport 3.4, 3.5). Wi-Fi is up, so the hardware RNG is seeded by RF
@@ -335,12 +367,10 @@ static int device_init(void)
     sodium_memzero(k_dev, sizeof(k_dev));
     sodium_memzero(cookie_secret, sizeof(cookie_secret));
     if (rc != 0) {
-        ESP_LOGE(TAG, "sn_device_init_kdev failed");
-        return -1;
+        return device_init_failed(INIT_BUFFERS, "sn_device_init_kdev failed");
     }
     if (sn_device_locks_init(&g_dev) != 0) {
-        ESP_LOGE(TAG, "sn_device_locks_init failed");
-        return -1;
+        return device_init_failed(INIT_LOCKS, "sn_device_locks_init failed");
     }
     sn_device_set_send_to(&g_dev, send_to, NULL);
     sn_kcp_tuning t = SN_KCP_TUNING_DEFAULT;
@@ -348,12 +378,10 @@ static int device_init(void)
     t.interval = KCP_INTERVAL;
     sn_device_set_tuning(&g_dev, t);
     if (sn_device_start_tick(&g_dev, TICK_MS) != 0) {
-        ESP_LOGE(TAG, "tick task failed");
-        return -1;
+        return device_init_failed(INIT_LOCKS, "tick task failed");
     }
     if (xTaskCreate(agent_task, "sn_agent", 12288, NULL, 5, &s_agent_task) != pdPASS) {
-        ESP_LOGE(TAG, "agent task failed");
-        return -1;
+        return device_init_failed(INIT_TICK, "agent task failed");
     }
     return 0;
 }
@@ -380,14 +408,16 @@ static void apply_ip(const esp_netif_ip_info_t *ip)
     if (atomic_load(&s_running)) {
         g_dev.local = s_local;
         g_dev.n_local = s_n_local;
-    } else if (!s_init_failed) {
+    } else if (!atomic_load(&s_init_failed)) {
         if (device_init() != 0) {
-            s_init_failed = true; /* fail closed, and never re-init a half-started device */
+            atomic_store(&s_init_failed, true); /* fail closed; GET /api/status reports it */
             return;
         }
         atomic_store(&s_running, true);
     }
 }
+
+static void mdns_advertise(void);
 
 static void rx_task(void *arg)
 {
@@ -413,7 +443,11 @@ static void rx_task(void *arg)
             if (atomic_load(&s_running) &&
                 xTaskGetTickCount() - last_open_try >= pdMS_TO_TICKS(1000)) {
                 last_open_try = xTaskGetTickCount();
-                atomic_store(&g_fd, open_socket());
+                fd = open_socket();
+                atomic_store(&g_fd, fd);
+                if (fd >= 0) {
+                    mdns_advertise();
+                }
             }
             vTaskDelay(pdMS_TO_TICKS(RX_TIMEOUT_MS));
             continue;
@@ -458,6 +492,13 @@ static void rx_task(void *arg)
 
 /* ---- mDNS -------------------------------------------------------------- */
 
+/* s_label and s_mdns_sn, shared by sn_server_set_label (HTTP task) and
+ * mdns_advertise (sn_rx). */
+static StaticSemaphore_t s_mdns_lock_buf;
+static SemaphoreHandle_t s_mdns_lock;
+static bool s_mdns_up;  /* mdns_init succeeded; set before sn_rx starts */
+static bool s_mdns_sn;  /* the ShieldNet record is published; s_mdns_lock */
+
 /* The ShieldNet instance name: a canonical UUID whose last six bytes are the
  * first six of device_id (application 8), so a controller reads the
  * device_id it must dial from discovery. The other ten bytes are a hash of
@@ -497,26 +538,44 @@ static void mdns_start(void)
         ESP_LOGE(TAG, "mDNS init failed");
         return;
     }
+    s_mdns_up = true;
     mdns_hostname_set(net_hostname());
     mdns_instance_name_set(s_instance);
+    mdns_service_add(net_hostname(), "_http", "_tcp", 80, NULL, 0);
+}
+
+/* The ShieldNet record, from sn_rx once the socket is bound: never one for a
+ * port nobody listens on. */
+static void mdns_advertise(void)
+{
+    if (!s_mdns_up) {
+        return;
+    }
+    xSemaphoreTake(s_mdns_lock, portMAX_DELAY);
     mdns_txt_item_t txt[] = {
         { "type", "LedMatrix" },
         { "label", s_label },
         { "caps", s_caps },
     };
     if (mdns_service_add(s_instance, SN_SERVER_MDNS_SERVICE, SN_SERVER_MDNS_PROTO, s_port, txt,
-                         sizeof(txt) / sizeof(txt[0])) != ESP_OK) {
+                         sizeof(txt) / sizeof(txt[0])) == ESP_OK) {
+        s_mdns_sn = true;
+        ESP_LOGI(TAG, "mDNS: %s.%s.%s port %u, caps=%s", s_instance, SN_SERVER_MDNS_SERVICE,
+                 SN_SERVER_MDNS_PROTO, s_port, s_caps);
+    } else {
         ESP_LOGE(TAG, "mDNS service failed");
     }
-    mdns_service_add(net_hostname(), "_http", "_tcp", 80, NULL, 0);
-    ESP_LOGI(TAG, "mDNS: %s.%s.%s port %u, caps=%s", s_instance, SN_SERVER_MDNS_SERVICE,
-             SN_SERVER_MDNS_PROTO, s_port, s_caps);
+    xSemaphoreGive(s_mdns_lock);
 }
 
 void sn_server_set_label(const char *label)
 {
+    xSemaphoreTake(s_mdns_lock, portMAX_DELAY);
     strlcpy(s_label, label, sizeof(s_label));
-    mdns_service_txt_item_set(SN_SERVER_MDNS_SERVICE, SN_SERVER_MDNS_PROTO, "label", s_label);
+    if (s_mdns_sn) {
+        mdns_service_txt_item_set(SN_SERVER_MDNS_SERVICE, SN_SERVER_MDNS_PROTO, "label", s_label);
+    }
+    xSemaphoreGive(s_mdns_lock);
 }
 
 /* ---- public ------------------------------------------------------------ */
@@ -543,6 +602,7 @@ void sn_server_end_session(void)
 
 esp_err_t sn_server_start(uint16_t port, const char *label)
 {
+    s_mdns_lock = xSemaphoreCreateMutexStatic(&s_mdns_lock_buf); /* before any return: HTTP sets the label */
     uint8_t k_dev[32], mac_id[8];
     esp_err_t err = config_get_kdev(k_dev, s_device_id);
     sodium_memzero(k_dev, sizeof(k_dev));
@@ -565,6 +625,8 @@ void sn_server_get_info(sn_server_info_t *out)
     memset(out, 0, sizeof(*out));
     out->running = atomic_load(&s_running);
     out->listening = atomic_load(&g_fd) >= 0;
+    out->failed = atomic_load(&s_init_failed);
+    out->bind_errno = atomic_load(&s_bind_errno);
     out->client = atomic_load(&g_bound) != 0;
     out->sessions = s_sessions;
     out->frames = read_count(&s_frames);
