@@ -868,6 +868,8 @@ static esp_err_t h_record_put(httpd_req_t *req)
             return http_send_error(req, 409, "busy: recording or playback in progress");
         case ESP_ERR_NOT_FINISHED:
             return http_send_error(req, 409, "file exists or in use");
+        case ESP_ERR_NOT_ALLOWED:
+            return http_send_error(req, 500, "interrupted upload not recovered");
         default:
             return http_send_error(req, 500, "cannot create the file");
         }

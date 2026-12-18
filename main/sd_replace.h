@@ -9,6 +9,8 @@
  * slr_files_lock, or before the card is mounted for anyone else). */
 #pragma once
 
+#include <stdbool.h>
+
 #define SD_REPLACE_TMP "~upload.tmp" /* the caller writes and closes the new file here */
 #define SD_REPLACE_OLD "~upload.old"
 #define SD_REPLACE_JNL "~upload.jnl"
@@ -30,3 +32,8 @@ sd_replace_result_t sd_replace_commit(const char *dir, const char *name);
 /* Finishes an interrupted commit, and removes stray temporary files (including
  * SD_REPLACE_TMP: never call it while that file is being written). */
 sd_replace_result_t sd_replace_recover(const char *dir);
+/* A replace is not settled: SD_REPLACE_JNL exists (sd_replace_recover has not
+ * finished it), and its target name may be free while the old file waits under
+ * SD_REPLACE_OLD. Nothing may create a file meanwhile: recovery would then find
+ * the target and both temporary names, and stay STUCK. Removes nothing. */
+bool sd_replace_pending(const char *dir);

@@ -316,6 +316,38 @@ class SdReplaceTest(unittest.TestCase):
                 else:
                     self.assert_clean(d, (OLD,))
 
+    def test_pending_until_settled(self):
+        """sd_replace_pending is true exactly while the journal stays: after every STUCK commit (a rename
+        that reported failure, done or not) until recovery settles it. A file created under the name
+        meanwhile (what a recording would do) would leave recovery STUCK for good."""
+        self.assertEqual(self.run_h("pending", self.card({NAME: OLD}))[1], "SETTLED")
+        taken = 0
+        for label, files in (("replace", {NAME: OLD, TMP: NEW}), ("new file", {TMP: NEW})):
+            d = self.card(files)
+            self.assertEqual(self.run_h("commit", d, NAME)[1], "OK")
+            self.assertEqual(self.run_h("pending", d)[1], "SETTLED")
+            n = 1
+            while True:
+                d = self.card(files)
+                rc, res, err = self.run_h("commit", d, NAME, lie=n)
+                if self.last_out[-1] == "faulted=0":
+                    break
+                with self.subTest(label, lie_at=n):
+                    self.assertEqual((rc, res), (0, "STUCK"), err)
+                    self.assertEqual(self.run_h("pending", d)[1], "PENDING")
+                    if NAME not in os.listdir(d):
+                        d2 = d + ".taken"
+                        shutil.copytree(d, d2)
+                        with open(os.path.join(d2, NAME), "wb") as f:
+                            f.write(b"recording")
+                        self.assertEqual(self.run_h("recover", d2)[1], "STUCK")
+                        taken += 1
+                    self.assertEqual(self.run_h("recover", d)[1], "RECOVERED")
+                    self.assertEqual(self.run_h("pending", d)[1], "SETTLED")
+                n += 1
+            self.assertGreaterEqual(n, 2)
+        self.assertEqual(taken, 1)  # the replace whose first rename took effect: the name is free
+
     def test_crash_new_file_with_old_folder_every_point(self):
         files = {TMP: NEW, BAK: {"a.txt": b"a"}}
         k = 1
