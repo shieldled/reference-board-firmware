@@ -14,7 +14,7 @@ description: Model-checks the SD recording ring (main/slr_rec.c) and the unmount
 5. After `sd_card_unmount`'s `slr_play_stop` and `slr_rec_stop` both returned true, no recording file is open, no START is queued and the player holds no file, even with an HTTP `slr_rec_start` racing it (CAS to `SD_CLOSING`, `sd_card_is_mounted` under `s_ctl`; the player refuses a START when the card is not mounted). A false from either stop, or users (`sd_card_acquire` holders) still holding the card after `SD_USERS_WAIT_MS`, sends `sd_card_unmount` to its failure branch (`SD_UNMOUNTED`, no unmount); both stops always run.
 6. The recording and the playback slot are never both busy (HtS4's `user_busy(REC) || user_busy(PLAY)` in the same locked region as the open, and the player's swap re-check of REC).
 
-Intent: plan 002 "Design" and the header comments of `main/slr_rec.h`.
+Intent: the header comments of `main/slr_rec.h` (plan 002, merged at `3ae1697`).
 
 ## Run
 
@@ -61,6 +61,6 @@ File contents, timing (5 s, 1 s sync), PAD and END records (END's time and the c
 
 ## Changing the promise on purpose
 
-Record the old and new wording here with the evidence (plan or commit) before editing the model.
+Record the old and new wording here with the evidence (a commit; `plans/` is not tracked, so quote a plan rather than cite it) before editing the model.
 
-- Promise 5, plans/004-sd-unmount-transfers.md. Old: "A false from either stop sends `sd_card_unmount` to its failure branch (`SD_UNMOUNTED`, no unmount); both stops always run." New: the same, with a third trigger: users (`sd_card_acquire` holders) still holding the card after `SD_USERS_WAIT_MS`. Model change: `RetTrue` may send an unmounter to `unmF` even when the player stop returned true (the `!u` case).
+- Promise 5, plan 004 (commits `52b0bbd` and `422690f`, merged in `7f5c9ee`). Old: "A false from either stop sends `sd_card_unmount` to its failure branch (`SD_UNMOUNTED`, no unmount); both stops always run." New: the same, with a third trigger: users (`sd_card_acquire` holders) still holding the card after `SD_USERS_WAIT_MS`. Model change: `RetTrue` may send an unmounter to `unmF` even when the player stop returned true (the `!u` case).
