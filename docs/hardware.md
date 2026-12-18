@@ -66,7 +66,8 @@ What else affects the output:
 
 Changing the LED type or the LEDs per output clears the frame buffer and ends
 the current ShieldNet session, because the controller's `DEVICE_INFO` no longer
-describes the strips; the controller reconnects and reads the new layout. A change that shortens the output (fewer LEDs, or RGBW to RGB) sends the
+describes the strips; the controller reconnects and reads the new layout.
+A change that shortens the output (fewer LEDs, or RGBW to RGB) sends the
 next three frames at the old length, black past the new end, because LEDs
 the data no longer reaches keep their last colour; three, so that a strip
 that misses one or two of them still goes dark past the new end. With
