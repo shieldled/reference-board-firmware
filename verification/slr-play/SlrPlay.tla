@@ -234,17 +234,17 @@ S5 ==
     /\ pp = "s5" /\ pErr' = FALSE /\ pp' = "rp"
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, delNfd, badRem, ex, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, pc, cmd, mySeq, got, tgt, pf, cur, endRet, tOk>>
 
-\* sd_delete main/http_api.c:780-786: under slr_files_lock, busy check and remove()
+\* sd_delete main/http_api.c:784-789: under slr_files_lock, busy check and remove()
 HDel(f) ==
     /\ FileOps /\ pc["H"] = "idle" /\ f \in ex /\ ~(recB = f \/ plB = f) /\ ex' = ex \ {f} /\ badRem' = (badRem \/ fdOpen = f \/ recFd = f) /\ delNfd' = (delNfd \/ nfdOpen = f)
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, pc, cmd, mySeq, got, tgt, pf, pp, cur, endRet, pErr, tOk>>
 
-\* sd_put main/http_api.c:702-707: busy check before the upload
+\* sd_put main/http_api.c:707-709: busy check before the upload
 HPut1(f) ==
     /\ FileOps /\ pc["H"] = "idle" /\ ~(recB = f \/ plB = f) /\ pf' = [pf EXCEPT !["H"] = f] /\ pc' = [pc EXCEPT !["H"] = "p2"]
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, delNfd, badRem, ex, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, cmd, mySeq, got, tgt, pp, cur, endRet, pErr, tOk>>
 
-\* sd_put main/http_api.c:740-762: under slr_files_lock, busy re-check, then rename over the file
+\* sd_put main/http_api.c:744-761: under slr_files_lock, busy re-check, then rename over the file
 HPut2 ==
     /\ FileOps /\ pc["H"] = "p2" /\ ((~(recB = pf["H"] \/ plB = pf["H"]) /\ ex' = ex \cup {pf["H"]} /\ badRem' = (badRem \/ (pf["H"] \in ex /\ (fdOpen = pf["H"] \/ recFd = pf["H"]))) /\ delNfd' = (delNfd \/ (pf["H"] \in ex /\ nfdOpen = pf["H"]))) \/ ((recB = pf["H"] \/ plB = pf["H"]) /\ UNCHANGED <<ex, badRem, delNfd>>)) /\ pc' = [pc EXCEPT !["H"] = "idle"]
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, cmd, mySeq, got, tgt, pf, pp, cur, endRet, pErr, tOk>>

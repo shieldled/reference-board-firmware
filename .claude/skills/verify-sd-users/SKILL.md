@@ -60,7 +60,7 @@ Memory ordering below sequential consistency; the player and recorder tasks; a n
 
 ## Coverage
 
-Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_play.c`, `main/button.c`, `main/http_util.c`. Functions: `sd_card_acquire`, `sd_card_release`, `sd_card_unmount`, `sd_ready` and the four SD handler pairs, `slr_play_toggle_default`, the factory reset call, `reboot_cb`. Sync commit `422690ff0a0f3c8f5b32566f288e0ce6eccaabed`. `check.sh` also fails when the set of files that mention `s_users`, `sd_card_acquire`, `sd_card_release` or `SD_USERS_WAIT_MS` changes (the verify-slr-rec skill mentions the first and last at the sync commit).
+Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_play.c`, `main/button.c`, `main/http_util.c`. Functions: `sd_card_acquire`, `sd_card_release`, `sd_card_unmount`, `sd_ready` and the four SD handler pairs, `slr_play_toggle_default`, the factory reset call, `reboot_cb`. Sync commit `7f5c9ee4634e94d627b8a326ffcebe93ae3d1c90`. `check.sh` also fails when the set of files that mention `s_users`, `sd_card_acquire`, `sd_card_release` or `SD_USERS_WAIT_MS` changes (the verify-slr-rec skill mentions `s_users`, `sd_card_acquire` and `sd_card_release` at the sync commit).
 
 ## Changing the promise on purpose
 
