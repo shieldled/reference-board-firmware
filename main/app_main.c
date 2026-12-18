@@ -57,7 +57,13 @@ static void station_mode(const fw_settings_t *s)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ShieldNet not started: %s", esp_err_to_name(err));
     }
-    ESP_ERROR_CHECK(http_api_start());
+    err = http_api_start();
+    if (err != ESP_OK) {
+        /* Up without the API, not a restart loop: ShieldNet and the button
+         * (factory reset: hold 5 s, button.c) keep working. */
+        ESP_LOGE(TAG, "HTTP API not started (%s): no control page; ShieldNet and the button still work",
+                 esp_err_to_name(err));
+    }
 }
 
 void app_main(void)

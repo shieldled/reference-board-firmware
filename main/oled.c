@@ -182,7 +182,9 @@ static void render(uint32_t fps)
         leds_state_t l;
         leds_get_state(&l);
         line(1, "%s", s.label);
-        line(2, "%s %s", st == NET_STATE_ONLINE ? "Online" : "Connecting", net_ssid());
+        line(2, "%s %s",
+             st == NET_STATE_ONLINE ? "Online" : st == NET_STATE_CONNECTING ? "Connecting" : "Wi-Fi off",
+             net_ssid());
         if (have_ip) {
             line(3, IPSTR ":%u", IP2STR(&ip.ip), sn.port);
         }
