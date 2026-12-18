@@ -131,7 +131,6 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON *o = cJSON_CreateObject();
     cJSON_AddStringToObject(o, "state", net_state_name(net_get_state()));
     cJSON_AddStringToObject(o, "ssid", net_ssid());
-    cJSON_AddStringToObject(o, "wifi_reverted", config_wifi_reverted());
     cJSON_AddStringToObject(o, "ip", ipstr);
     cJSON_AddNumberToObject(o, "rssi", net_get_rssi());
     cJSON_AddNumberToObject(o, "uptime_s", (double)(esp_timer_get_time() / 1000000));
@@ -451,8 +450,7 @@ static esp_err_t h_demo_put(httpd_req_t *req)
     return http_send_json(req, 200, demo_json());
 }
 
-/* PUT /api/wifi {"ssid","password"}: stored, then restart. The new network
- * is on trial: without an address in 60 s the board goes back (net.c). */
+/* PUT /api/wifi {"ssid","password"}: stored, then restart. */
 static esp_err_t h_wifi(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
@@ -466,14 +464,11 @@ static esp_err_t h_wifi(httpd_req_t *req)
     const char *pass = http_json_str(body, "password");
     /* Omitted: an open network. Present but not a string: refused. */
     bool typed = pass != NULL || cJSON_GetObjectItemCaseSensitive(body, "password") == NULL;
-    esp_err_t err = typed ? config_try_wifi(ssid, pass != NULL ? pass : "") : ESP_ERR_INVALID_ARG;
+    esp_err_t err = typed ? config_set_wifi(ssid, pass != NULL ? pass : "") : ESP_ERR_INVALID_ARG;
     http_json_wipe(body, "password");
     cJSON_Delete(body);
     if (err == ESP_ERR_INVALID_ARG) {
         return http_send_error(req, 400, "ssid: 1-32 characters, password: empty, 8-63 characters or 64 hex digits");
-    }
-    if (err == ESP_ERR_INVALID_STATE) {
-        return http_send_error(req, 409, "the last Wi-Fi change is still being tested, try again");
     }
     if (err != ESP_OK) {
         return http_send_error(req, 500, "saving failed");
