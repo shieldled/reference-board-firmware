@@ -13,7 +13,7 @@
 typedef struct {
     bool     on;
     char     file[65];      /* name only, "" when none yet */
-    uint32_t frames;        /* appended; once ended, those wholly written */
+    uint32_t frames;        /* appended; once ended, those wholly written, or fewer after a write error */
     uint32_t dropped;       /* not recorded: no free slot */
     uint32_t discarded;     /* reached the writer for no open file or an older recording */
     uint32_t offered;       /* pushes past the s_on check (reset at start) */
