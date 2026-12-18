@@ -26,7 +26,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 |---|---|---|
 | `GET /` | – | Control page |
 | `GET /api/info` | – | firmware, device_id, hostname, label, mDNS service and instance, port, caps, envelope, `max_leds` per type |
-| `GET /api/status` | – | Wi-Fi, IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name), `playback` (`on`, `frames`, `loops`, `reason`, without the file name) |
+| `GET /api/status` | – | Wi-Fi (`state`, `ssid`, `wifi_reverted`: the network of the last Wi-Fi change that got no address, else empty), IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name), `playback` (`on`, `frames`, `loops`, `reason`, without the file name) |
 | `GET /api/effects` | – | `{"effects":[{"id","name"}],"speed_min","speed_max"}` |
 | `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
 | `POST /api/logout` | ✓ | Ends this token |
@@ -34,7 +34,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 | `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required` (the port takes effect after a restart). A new `led_type` without `leds` clamps the count to that type's maximum |
 | `GET /api/demo` | ✓ | `{"on","effect","name","speed"}` |
 | `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}`; `on: true` stops playback |
-| `PUT /api/wifi` | ✓ | `{"ssid","password"}`, then restart |
+| `PUT /api/wifi` | ✓ | `{"ssid","password"}` (`password` omitted: open network), then restart. The new network is on trial: if the board gets no address on it within 60 s, it restarts on the previous network, and `GET /api/status` reports the failed network in `wifi_reverted` until the next change. Errors: 400 (`ssid: 1-32 characters, password: empty, 8-63 characters or 64 hex digits`, also when `ssid` or `password` is not a string), 409 (`the last Wi-Fi change is still being tested, try again`), 500 (`saving failed`) |
 | `PUT /api/psk` | ✓ | `{"psk":"<64 hex>"}`: new `k_dev`, then restart. The control page's ShieldNet key card uses it. `CONFIG_FW_API_ALLOW_PSK_CHANGE` turns it off (`GET /api/config` reports `psk_change`) |
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
