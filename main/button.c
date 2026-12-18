@@ -7,12 +7,11 @@
 #include "driver/gpio.h"
 #include "esp_check.h"
 #include "esp_log.h"
-#include "esp_system.h"
 
 #include "board.h"
 #include "config.h"
+#include "http_util.h"
 #include "leds.h"
-#include "sd_card.h"
 #include "slr_play.h"
 #include "status_led.h"
 
@@ -79,9 +78,7 @@ static void button_task(void *arg)
                 uint32_t held = (tick - pressed_since) * portTICK_PERIOD_MS;
                 if (held >= RESET_HOLD_MS) {
                     ESP_LOGW(TAG, "factory reset");
-                    sd_card_unmount();
-                    config_factory_reset();
-                    esp_restart();
+                    http_restart_now(true);
                 } else if (held < SHORT_MAX_MS) {
                     toggle_demo();
                 } else if (held < RESET_HOLD_MS) {
