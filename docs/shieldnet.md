@@ -2,8 +2,10 @@
 
 - **Socket:** UDP on the station address, port `CONFIG_FW_SN_PORT` (default 7700).
 - **mDNS service:** `_sled_s3._udp`, published once the UDP socket is bound,
-  so never for a port nothing listens on. The TXT record has `type=LedMatrix`,
-  `label` and `caps`. The HTTP API is advertised as `_http._tcp` from boot.
+  so never for a port nothing listens on; `GET /api/status` reports it as
+  `shieldnet.mdns`, which stays `false` until a restart if mDNS refuses it.
+  The TXT record has `type=LedMatrix`, `label` and `caps`. The HTTP API is
+  advertised as `_http._tcp` from boot.
   - The instance name is a UUID whose last 12 hex digits are the MAC, for
     example `3f9a1c2e-7b40-8d15-a6e2-24ec4a1b2c3d`. A controller takes the
     `device_id` from it, `MAC || 00 00`, as application 8 specifies. The other

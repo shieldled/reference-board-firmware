@@ -497,7 +497,8 @@ static void rx_task(void *arg)
 static StaticSemaphore_t s_mdns_lock_buf;
 static SemaphoreHandle_t s_mdns_lock;
 static bool s_mdns_up;  /* mdns_init succeeded; set before sn_rx starts */
-static bool s_mdns_sn;  /* the ShieldNet record is published; s_mdns_lock */
+static atomic_bool s_mdns_sn; /* the ShieldNet record is published; set under s_mdns_lock, read
+                               * without it by sn_server_get_info (no lock before sn_server_start) */
 
 /* The ShieldNet instance name: a canonical UUID whose last six bytes are the
  * first six of device_id (application 8), so a controller reads the
@@ -627,6 +628,7 @@ void sn_server_get_info(sn_server_info_t *out)
     out->listening = atomic_load(&g_fd) >= 0;
     out->failed = atomic_load(&s_init_failed);
     out->bind_errno = atomic_load(&s_bind_errno);
+    out->mdns = atomic_load(&s_mdns_sn);
     out->client = atomic_load(&g_bound) != 0;
     out->sessions = s_sessions;
     out->frames = read_count(&s_frames);
