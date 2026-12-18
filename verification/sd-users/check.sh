@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SdUsers model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=7f5c9ee4634e94d627b8a326ffcebe93ae3d1c90
+SYNC=50ae2b0ed78d24a3fe1eb2bd0c0eb56b414f45c5
 D=verification/sd-users
 fail=0
 
@@ -9,9 +9,9 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/sd_card.c 11b4a16a76ab02d0043a33dfedf558fedc5443ef
+main/sd_card.c 3474fc924152b0c5ff36b1ebfb2313aa441e5538
 main/sd_card.h a5af614bb528eaf5620165395adb6ce883308723
-main/http_api.c 8d86a639451a0c72ced5255930dc5d1d4dcad15d
+main/http_api.c b58fec9f96e6d23d62bccef0ee4b46ab57914f5b
 main/slr_play.c fc3e0d0e6acbf3134a09a6098929966d1f6fd8ef
 main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
 main/http_util.c ee547d5cfe85f961ed8d5a19e6967dc8f831fd10

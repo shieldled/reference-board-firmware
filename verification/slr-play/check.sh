@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=7f5c9ee4634e94d627b8a326ffcebe93ae3d1c90
+SYNC=50ae2b0ed78d24a3fe1eb2bd0c0eb56b414f45c5
 D=verification/slr-play
 fail=0
 
@@ -15,12 +15,13 @@ main/leds.c 820ed4e2d82152fde57b5bba5280e5340fccbc04
 main/leds.h c5d0084ced78d099f26fc989afa62d3b1248e2a2
 main/config.c e882f148fd6b1575d44c16e2a8dd91c803791966
 main/config.h 47dd7edbba90eed620360ae8ffb130bdbf98cbf5
-main/sd_card.c 11b4a16a76ab02d0043a33dfedf558fedc5443ef
+main/sd_card.c 3474fc924152b0c5ff36b1ebfb2313aa441e5538
 main/slr_rec.c 903c1673c805b45adcaa7a464dbc9c3a00fe95c7
 main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
-main/http_api.c 8d86a639451a0c72ced5255930dc5d1d4dcad15d
+main/http_api.c b58fec9f96e6d23d62bccef0ee4b46ab57914f5b
 main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
+main/sd_replace.c 03c71549f537b5ea316fb61e4714e93c3d5107bc
 LIST
 
 # 2. no other tracked file mentions the guarded state

@@ -44,7 +44,7 @@ Diff the covered files against the sync commit, update each affected action from
 | WrRecv, WrStart, WrFrame, WrErr, WrFin1-3, WrStop1-4 | writer_task, on_start, on_frame, finish main/slr_rec.c:227-371 | one queue receive, one atomic store, close, one locked region | s_on, s_done_ticket, s_stop_queued, busy slot |
 | HtS1-HtS7 (HtS3 tests only `s_stop_queued`, not `s_on`; HtS4 tests the REC and PLAY slots, main/slr_rec.c:508), HtS6Fail | `start_locked` main/slr_rec.c:471 | mutex take, one locked region, atomic add, queue send | s_ctl, s_gen, s_work, busy slot |
 | T1-T6, RetTrue, RetFalse | `slr_rec_stop_reason` main/slr_rec.c:579 | as above | s_stop_queued, s_done_ticket, s_stop_sem |
-| U0-U3, U1P, U3F | `sd_card_unmount` main/sd_card.c:104 (U1P: `slr_play_stop()`, then `slr_rec_stop()`, the wait for `s_users` and the `!p \|\| !r \|\| !u` branch, RetTrue/RetFalse) | one compare-exchange, one player stop (true or timeout) | SD_CLOSING, pbusy, pp |
+| U0-U3, U1P, U3F | `sd_card_unmount` main/sd_card.c:112 (U1P: `slr_play_stop()`, then `slr_rec_stop()`, the wait for `s_users` and the `!p \|\| !r \|\| !u` branch, RetTrue/RetFalse) | one compare-exchange, one player stop (true or timeout) | SD_CLOSING, pbusy, pp |
 | PlStart, PlEnd | the player's swap and `end_show` (main/slr_play.c, `start_file`, `end_show`): `slr_files_set_busy(SLR_USER_PLAY, ...)` | one locked region; one task handles START and STOP in order | pbusy |
 
 ## Bounds and assumptions
@@ -57,7 +57,7 @@ File contents, timing (5 s, 1 s sync), PAD and END records, the HTTP handlers an
 
 ## Coverage
 
-`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `52b0bbdfec5ecc7aae8073601ddafd6b02419f74`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
+`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `50ae2b0ed78d24a3fe1eb2bd0c0eb56b414f45c5`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
 
 ## Changing the promise on purpose
 

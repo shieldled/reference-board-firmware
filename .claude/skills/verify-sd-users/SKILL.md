@@ -56,11 +56,11 @@ Three actors: the HTTP task (user only), the button task (a user or an unmounter
 
 ## Not covered
 
-Memory ordering below sequential consistency; the player and recorder tasks; a new FatFs user that forgets the guard (a code review item); a double or missing release (the sd-users model cannot see handler wrappers: check each handler releases once); the pending-restart race noted in the plan's maintenance notes. A new writer in a file git does not track is not covered.
+Memory ordering below sequential consistency; the player and recorder tasks; a new FatFs user that forgets the guard (a code review item); a double or missing release (the sd-users model cannot see handler wrappers: check each handler releases once); the pending-restart race noted in the plan's maintenance notes. The upload recovery `sd_replace_recover` in `sd_card_init` (`main/sd_card.c`) makes FatFs calls without the guard, before `s_state` becomes `SD_MOUNTED`: no unmount can free the volume until then. The ones in `sd_put` and `sd_delete` run under the guard. A new writer in a file git does not track is not covered.
 
 ## Coverage
 
-Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_play.c`, `main/button.c`, `main/http_util.c`. Functions: `sd_card_acquire`, `sd_card_release`, `sd_card_unmount`, `sd_ready` and the four SD handler pairs, `slr_play_toggle_default`, the factory reset call, `reboot_cb`. Sync commit `7f5c9ee4634e94d627b8a326ffcebe93ae3d1c90`. `check.sh` also fails when the set of files that mention `s_users`, `sd_card_acquire`, `sd_card_release` or `SD_USERS_WAIT_MS` changes (the verify-slr-rec skill mentions `s_users`, `sd_card_acquire` and `sd_card_release` at the sync commit).
+Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_play.c`, `main/button.c`, `main/http_util.c`. Functions: `sd_card_acquire`, `sd_card_release`, `sd_card_unmount`, `sd_ready` and the four SD handler pairs, `slr_play_toggle_default`, the factory reset call, `reboot_cb`. Sync commit `50ae2b0ed78d24a3fe1eb2bd0c0eb56b414f45c5`. `check.sh` also fails when the set of files that mention `s_users`, `sd_card_acquire`, `sd_card_release` or `SD_USERS_WAIT_MS` changes (the verify-slr-rec skill mentions `s_users`, `sd_card_acquire` and `sd_card_release` at the sync commit).
 
 ## Changing the promise on purpose
 

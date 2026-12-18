@@ -153,7 +153,7 @@ RetFalse(a) \* xSemaphoreGive(s_ctl) and return false
     == /\ pc[a] = "rf" /\ ctl' = "none" /\ pc' = [pc EXCEPT ![a] = IF a = "Ht" THEN "idle" ELSE "unmF"]
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
 
-\* ---- sd_card_unmount (main/sd_card.c:104) ----
+\* ---- sd_card_unmount (main/sd_card.c:112) ----
 U0(a) == /\ pc[a] = "idle" /\ pc' = [pc EXCEPT ![a] = "c1"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 U1(a) \* atomic_compare_exchange_strong(&s_state, SD_MOUNTED -> SD_CLOSING)
     == /\ pc[a] = "c1"
