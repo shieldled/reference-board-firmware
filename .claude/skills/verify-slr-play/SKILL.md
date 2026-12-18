@@ -65,7 +65,7 @@ Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its 
 
 ## Coverage
 
-`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `f038ff5782f92e6ce5e30e8e30824103ce8f1ef6`.
+`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `5f824eecec6261c451f950716122989a4a1e1ce8`.
 
 ## Changing the promise on purpose
 
