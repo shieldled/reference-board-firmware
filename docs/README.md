@@ -23,7 +23,7 @@ main/app_main.c     boot: setup mode or station mode
 main/board.h        pins
 main/config.c       NVS: settings, Wi-Fi, k_dev + device_id, password hash
 main/net.c          SoftAP (+DHCP captive URI) and station with reconnect
-main/portal.c       provisioning HTTP + captive DNS (dns_server.c, Espressif example)
+main/portal.c       provisioning HTTP + captive DNS (dns_server.c and dns_reply.c, Espressif example)
 main/sn_server.c    ShieldNet device: rx/agent tasks, ops table, mDNS
 main/leds.c         4 outputs over LCD_CAM + GDMA: render task, frame buffer, OE
 main/effects.c      demo effects

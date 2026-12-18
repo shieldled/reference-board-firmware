@@ -1,7 +1,7 @@
 # Copyright (c) 2025-2026 BlackShield LDA
 # SPDX-License-Identifier: Apache-2.0
 idf_component_register(
-    SRCS "app_main.c" "config.c" "auth.c" "net.c" "dns_server.c" "portal.c"
+    SRCS "app_main.c" "config.c" "auth.c" "net.c" "dns_server.c" "dns_reply.c" "portal.c"
          "http_api.c" "http_util.c" "sn_server.c" "leds.c" "effects.c"
          "status_led.c" "button.c" "sd_card.c" "sd_replace.c" "oled.c" "slr_files.c" "slr_rec.c" "slr_play.c"
     INCLUDE_DIRS "."
