@@ -46,7 +46,7 @@ tools/frame_sizes.py  oversized, malformed and truncated pixel frames against a 
 tools/slr.py        .slr reference reader/writer: info, verify, extract, synth
 tools/test_*.py     host tests (make host-test): test_slr.py, test_sd_replace.py,
                     test_slr_rec.py, test_leds_tail.py, test_dns.py,
-                    test_auth_throttle.py, test_host_check.py
+                    test_auth_throttle.py, test_host_check.py, test_boot_path.py
 tools/*_check.c     their C harnesses, built with ASan/UBSan: slr_check.c,
                     sd_replace_check.c, slr_rec_check.c, leds_tail_check.c,
                     dns_check.c,
