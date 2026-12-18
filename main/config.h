@@ -55,6 +55,23 @@ uint16_t config_max_leds(bool rgbw);
 bool config_has_wifi(void);
 esp_err_t config_get_wifi(char ssid[CFG_SSID_MAX + 1], char pass[CFG_WIFI_PASS_MAX + 1]);
 esp_err_t config_set_wifi(const char *ssid, const char *pass);
+/* A Wi-Fi change (PUT /api/wifi) is on trial until the new credentials get an
+ * address; the ones in use before are kept as the fallback (NVS "ssid_old",
+ * "wpass_old"). Setup mode stores with config_set_wifi: no fallback.
+ * config_try_wifi: ESP_ERR_INVALID_ARG for bad credentials (also a
+ * 64-character password that is not 64 hex digits), ESP_ERR_INVALID_STATE
+ * while an earlier change is still on trial. */
+esp_err_t config_try_wifi(const char *ssid, const char *pass);
+/* The stored credentials are on trial. */
+bool config_wifi_on_trial(void);
+/* End of a trial. keep: the fallback is dropped. revert: the fallback is
+ * restored and the failed SSID remembered. Both ESP_ERR_INVALID_STATE when
+ * no trial is pending. */
+esp_err_t config_wifi_keep(void);
+esp_err_t config_wifi_revert(void);
+/* The SSID of the last change that was reverted, "" if none (read at boot;
+ * the next config_try_wifi erases it). */
+const char *config_wifi_reverted(void);
 
 /* ShieldNet key: k_dev and its device_id, stored together. */
 bool config_has_kdev(void);
