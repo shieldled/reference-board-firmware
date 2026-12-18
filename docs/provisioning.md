@@ -33,8 +33,11 @@ curl -X POST http://192.168.4.1/api/provision -H 'Content-Type: application/json
   -d '{"ssid":"MyWiFi","wifi_password":"...","psk":"<64 hex>","label":"Stage left","admin_password":"..."}'
 ```
 
-The setup page does not test the network. If the SSID or password is
-wrong, the board keeps trying it and cannot be reached: hold the button for
-5 s (factory reset) and set it up again. A later change with
-`PUT /api/wifi` or the control page's Wi-Fi card is tested instead: see
-[HTTP API](http-api.md).
+Neither the setup page nor a later change with `PUT /api/wifi` or the
+control page's Wi-Fi card tests the network: the board keeps trying the
+stored network until it gets an address, so a venue's network can be stored
+at the bench. If the SSID or password is wrong, the board cannot be reached:
+hold the button for 5 s or more, until the status LED flickers fast, then
+release it (factory reset), and set the board up again. If the board cannot
+start Wi-Fi at all, it stays up without a network (the serial log says why),
+so the button still works.
