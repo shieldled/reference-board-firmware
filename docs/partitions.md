@@ -105,6 +105,16 @@ erases. A 5 s hold while a restart is already under way still erases, unless
 that restart has already checked for a reset (milliseconds before the chip
 resets); then the board restarts unchanged: hold the button again.
 
+If the erase itself fails (a flash error), the board logs
+`factory reset: erasing NVS failed: <error>` on the serial console and
+restarts anyway, with all or part of the old NVS content, `k_dev`
+included. `POST /api/factory-reset` has answered 200 by then and the control
+page says the device is erasing, so the serial log is the only report. A
+board that comes back in setup mode may still hold the old key in a page the
+erase did not reach. Before handing such a unit on, erase the partition over
+USB: `esptool --chip esp32s3 -p /dev/ttyACM0 erase-region 0x9000 0x6000`
+(the `nvs` offset and size above).
+
 `esptool erase-flash` erases everything, including the app. Flashing with
 `write-flash @flash_args` writes only the bootloader, the partition table and
 the app, so NVS, and the provisioning, survive a reflash.

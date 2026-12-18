@@ -203,10 +203,12 @@ int http_recv(httpd_req_t *req, char *buf, size_t len, int64_t deadline)
 
 bool http_reboot_pending(httpd_req_t *req)
 {
-    if (s_reboot_pending) {
+    /* One read: the button task can set the flag between two. */
+    const bool pending = atomic_load(&s_reboot_pending);
+    if (pending) {
         http_send_error(req, 503, "restarting");
     }
-    return s_reboot_pending;
+    return pending;
 }
 
 cJSON *http_read_json(httpd_req_t *req, size_t max)
@@ -311,8 +313,12 @@ void http_restart_now(bool erase)
         }
     }
     sd_card_unmount();
-    if (atomic_load(&s_erase) && config_factory_reset() != ESP_OK) {
-        ESP_LOGE(TAG, "factory reset: erasing NVS failed");
+    if (atomic_load(&s_erase)) {
+        /* The HTTP reset has answered already: this log is the only report. */
+        const esp_err_t err = config_factory_reset();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "factory reset: erasing NVS failed: %s", esp_err_to_name(err));
+        }
     }
     esp_restart();
 }
