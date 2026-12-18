@@ -9,11 +9,11 @@ description: Model-checks LED source arbitration (demo / playback / controller),
 
 1. Never `s_demo && s_playback` (both set under `s_fb_lock` in `leds_set_demo` / `leds_set_playback`, main/leds.c:431-465).
 2. `leds_publish_playback` never returns OK while `s_demo` is set (main/leds.c:503).
-3. When `slr_play_stop` (reason other than "demo") returns true, the reply it consumed answers its own command (seq match) and the player had closed the file and cleared playback when it sent it (main/slr_play.c:553 `call`, :376 `handle_cmd`). A false return (5 s timeout) promises nothing (3t, expected violated).
+3. When `slr_play_stop` (reason other than "demo") returns true, the reply it consumed answers its own command (seq match) and the player had closed the file and cleared playback when it sent it (main/slr_play.c:556 `call`, :379 `handle_cmd`). A false return (5 s timeout) promises nothing (3t, expected violated).
 4. No `remove`/`rename` over a file the recorder or the player holds open and has marked busy (`slr_files_lock` around busy check and remove/rename: sd_delete, sd_put in main/http_api.c, where the rename is `sd_replace_commit` in main/sd_replace.c; set_busy in `slr_rec_start` main/slr_rec.c:518-530 and the player's swap main/slr_play.c:321-337). The player's candidate fd (open, not yet busy) can be removed under it: accepted window (4w, expected violated).
 5. Recording and playback never both have a file marked busy (PLAY check in `slr_rec_start`'s open section; REC re-check in the player's swap).
 6. With no demo update in flight and no NVS write failure so far, saved demo equals live demo (live state set in `config_update_apply`'s apply hook under the config lock: h_demo_put, toggle_demo, the player's START).
-7. A show started after a demo-on request is not ended by that request's "demo" STOP (`leds_get_demo()` guard, main/slr_play.c:381).
+7. A show started after a demo-on request is not ended by that request's "demo" STOP (`leds_get_demo()` guard, main/slr_play.c:384).
 8. After `sd_card_unmount`'s `slr_play_stop` returned true the player holds no file, now or later (START refuses when the card is not mounted, main/slr_play.c:234).
 
 Intent: plan 003 "Design" and the header comments of `main/slr_play.h` and `main/leds.h`.
@@ -46,13 +46,13 @@ Diff the covered files against the sync commit, update each affected action from
 | Action | Code | Atomic unit | Guarded state |
 |---|---|---|---|
 | HBegDemo, BBegToggle, U1-U4, U4f | `h_demo_put`, `toggle_demo` via `config_update_apply` (main/config.c:162) | config lock take; store (NVS); apply (`leds_set_demo`, main/leds.c:431, under `s_fb_lock`); release + decision to stop | config lock, saved demo, `s_demo`, `s_playback` |
-| HBegStart, BBegStart, HBegStop, BBegStop, TBeg, Take, Send, SendTO, RecvOk, RecvSkip, RecvTO, Ret | `slr_play_start/stop_reason` callers, `call` main/slr_play.c:553, `sd_card_unmount` main/sd_card.c:112 | API mutex, one queue send, one queue receive | `s_api`, `s_cmd`, `s_reply`, `s_seq` |
-| PRecv, PHandle, PReply | `player_task`, `handle_cmd` main/slr_play.c:376 | one queue receive; one test of fd and `leds_get_demo()`; `xQueueOverwrite` | `s_cmd`, `s_reply`, `s_fd` |
+| HBegStart, BBegStart, HBegStop, BBegStop, TBeg, Take, Send, SendTO, RecvOk, RecvSkip, RecvTO, Ret | `slr_play_start/stop_reason` callers, `call` main/slr_play.c:556, `sd_card_unmount` main/sd_card.c:112 | API mutex, one queue send, one queue receive | `s_api`, `s_cmd`, `s_reply`, `s_seq` |
+| PRecv, PHandle, PReply | `player_task`, `handle_cmd` main/slr_play.c:379 | one queue receive; one test of fd and `leds_get_demo()`; `xQueueOverwrite` | `s_cmd`, `s_reply`, `s_fd` |
 | E1-E4 | `end_show` main/slr_play.c:181 | close; one locked region (PLAY busy); `leds_set_playback(false)` | `s_fd`, PLAY busy slot, `s_playback` |
-| PPub, PNat | `play_step` main/slr_play.c:453, `leds_publish_playback` main/leds.c:503 | one locked region | `s_playback` |
+| PPub, PNat | `play_step` main/slr_play.c:456, `leds_publish_playback` main/leds.c:503 | one locked region | `s_playback` |
 | S0-S3 | `start_file` main/slr_play.c:228 | mounted check; first locked section (REC check, open); scan; swap locked section | REC/PLAY busy slots, candidate fd |
 | S4a-S5 | `do_start` main/slr_play.c:344 (`config_update_apply`, `leds_set_playback(true)`) | as the demo updater | saved demo, `s_demo`, `s_playback` |
-| HDel, HPut1, HPut2 | `sd_delete`, `sd_put` (wrapped by `h_sd_delete`, `h_sd_put`; the rename is `sd_replace_commit`, main/sd_replace.c) main/http_api.c:790-812, 705-778 | one locked region each | busy slots, files |
+| HDel, HPut1, HPut2 | `sd_delete`, `sd_put` (wrapped by `h_sd_delete`, `h_sd_put`; the rename is `sd_replace_commit`, main/sd_replace.c) main/http_api.c:792-814, 707-780 | one locked region each | busy slots, files |
 | HRec, RecClose, RecClear | `start_locked` main/slr_rec.c:518-530, `finish` main/slr_rec.c | one locked region; close; one locked region | REC busy slot |
 
 ## Bounds and assumptions
@@ -65,7 +65,7 @@ Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its 
 
 ## Coverage
 
-`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `61d2c03750956ce50ca2d1c9193e982f2e829bee`.
+`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `9dac28629ebced261a9880f87590d4bbb348152d`.
 
 ## Changing the promise on purpose
 
