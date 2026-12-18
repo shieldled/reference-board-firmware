@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the Restart model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=d6b7f534cd1a8efcfe7cac234e8d72ecad695e52
+SYNC=f50d8427b31b478117090016bfea439e517d95d5
 D=verification/restart
 fail=0
 
@@ -9,14 +9,14 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/http_util.c cf6a0ebd41108dafe525c1a456719f28bdcf4d00
+main/http_util.c ae45a324852728ae0bc108094f338a85419a6325
 main/http_util.h 2d71019a94523026e75bc28d10639180f8096cdb
 main/button.c 8c8ccc622b64007d66a5f87e0a3d46a62aa95500
 main/http_api.c 552ab9d6f786079987f1009f031c4f1090c37486
 LIST
 
 # 2. no other tracked file mentions the restart and erase calls
-for id in esp_restart nvs_flash_erase config_factory_reset s_restart_owned http_restart_now; do
+for id in esp_restart nvs_flash_erase config_factory_reset s_restart_owned http_restart_now http_schedule_reboot http_schedule_factory_reset; do
   now=$(git grep --no-color -l -F -e "$id" -- . ':(exclude)verification/' ':(exclude).claude/skills/verify-restart' | sort | tr '\n' ' ')
   old=$(git grep --no-color -l -F -e "$id" "$SYNC" -- . ':(exclude)verification/' ':(exclude).claude/skills/verify-restart' | sed "s/^$SYNC://" | sort | tr '\n' ' ')
   [ "$now" = "$old" ] || { echo "$id: files changed since $SYNC"; fail=1; }
