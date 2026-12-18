@@ -60,11 +60,18 @@ What else affects the output:
   boots. The first frame goes out about a second after power-up: black, the
   demo effect if demo mode was left on, or the start-up recording (skipped when
   demo mode is on, and after 3 crash or brownout resets while it was playing).
-  It replaces whatever the strips showed before a restart.
+  It replaces whatever the strips showed before a restart, out to the
+  longest layout (1024 RGB or 768 RGBW LEDs): LEDs past the configured
+  count are sent black, in the first three frames.
 
 Changing the LED type or the LEDs per output clears the frame buffer and ends
 the current ShieldNet session, because the controller's `DEVICE_INFO` no longer
 describes the strips; the controller reconnects and reads the new layout.
+A change that shortens the output (fewer LEDs, or RGBW to RGB) sends the
+next three frames at the old length, black past the new end, because LEDs
+the data no longer reaches keep their last colour; three, so that a strip
+that misses one or two of them still goes dark past the new end. With
+nothing new to show, they go out a second apart.
 
 ## User button
 

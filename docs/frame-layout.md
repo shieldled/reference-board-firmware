@@ -206,7 +206,11 @@ then B7…B0 at 65…93. LED 1 starts at byte 96.
   The padding is zeros as well.
 - **Template changes.** A buffer remembers the bit count its template was
   written for (`s_buf_layout`). When the LED type or count changes, it is
-  cleared and re-templated before its next use.
+  cleared and re-templated before its next use. A frame shorter than the
+  longest one the strips may still show (after a restart, the maximum) goes
+  out at that length, with black past its end, until three such frames have
+  been sent with the output on; each such buffer is re-templated for it, so
+  no older frame's bits survive in the tail (`main/leds_tail.h`).
 
 | Configuration | Bits per output | Bit stream | Transfer `len` | Time on the wire |
 |---|---|---|---|---|
@@ -231,8 +235,9 @@ maximum layouts take the same number of bits; a static assertion in
   costs 97 KiB of internal heap. About 23 fps at 1000 LEDs (measured) instead
   of 32.
 - **Output disabled (SET_OUTPUT off).** The render task encodes with scale 0
-  (all black), waits until every queued transfer has finished, then releases
-  OE (GPIO 13 high). OE is enabled again before the next frame with output on.
+  (all black, out to the longest frame the strips may still show), waits
+  until every queued transfer has finished, then releases OE (GPIO 13
+  high). OE is enabled again before the next frame with output on.
 - **Transfer errors.** If a transfer cannot be queued, the buffer is given
   back and `refresh_errors` in `/api/status` goes up. So does a transfer that
   completes sooner than its time on the wire allows: the GDMA's PSRAM reads

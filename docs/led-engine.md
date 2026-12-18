@@ -17,7 +17,9 @@ for RGBW strips. Each frame ends with 300 µs low to latch it.
 | RGB (WS2812B) | 1–1024 | 24 per LED | 98 KiB at full length | 30.7 ms (≈32 fps) |
 | RGBW (SK6812) | 1–768 | 32 per LED | 98 KiB at full length | 30.7 ms (≈32 fps) |
 
-A shorter strip sends a proportionally shorter transfer.
+A shorter strip sends a proportionally shorter transfer. When the layout
+shrinks, the next three frames are sent at the old length with a black
+tail, since LEDs past the new end would keep their last colour.
 
 By default there are two DMA buffers in PSRAM, so the next frame is encoded
 while the current one is on the wire. The catch is that a frame on the wire
