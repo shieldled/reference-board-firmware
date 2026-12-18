@@ -1,147 +1,127 @@
-/*
- * SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
- *
- * SPDX-License-Identifier: Unlicense OR CC0-1.0
- */
-/* Split from dns_server.c (ESP-IDF captive_portal example). */
+/* SPDX-FileCopyrightText: 2021-2023 Espressif Systems (Shanghai) CO LTD
+ * Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+/* Rewritten from dns_server.c of the ESP-IDF captive_portal example
+ * (Unlicense OR CC0-1.0, which permit relicensing under Apache-2.0). */
 #include "dns_reply.h"
 
-#include <arpa/inet.h>
 #include <string.h>
 
-#define OPCODE_MASK (0x7800)
-#define QR_FLAG (1 << 7)
-#define QD_TYPE_A (0x0001)
-#define ANS_TTL_SEC (300)
+#define DNS_HEADER_LEN 12
+#define DNS_ANSWER_LEN 16
+#define DNS_FLAG_QR 0x8000
+#define DNS_OPCODE_MASK 0x7800
+#define DNS_FLAG_RD 0x0100
+#define DNS_FLAG_CD 0x0010
+#define QD_TYPE_A 0x0001
+#define ANS_TTL_SEC 300
 
-// DNS Header Packet
-typedef struct __attribute__((__packed__))
+static uint16_t get16(const unsigned char *p)
 {
-    uint16_t id;
-    uint16_t flags;
-    uint16_t qd_count;
-    uint16_t an_count;
-    uint16_t ns_count;
-    uint16_t ar_count;
-} dns_header_t;
-
-// DNS Question Packet
-typedef struct {
-    uint16_t type;
-    uint16_t class;
-} dns_question_t;
-
-// DNS Answer Packet
-typedef struct __attribute__((__packed__))
-{
-    uint16_t ptr_offset;
-    uint16_t type;
-    uint16_t class;
-    uint32_t ttl;
-    uint16_t addr_len;
-    uint32_t ip_addr;
-} dns_answer_t;
-
-/*
-    Parse the name from the packet from the DNS name format to a regular .-seperated name
-    returns the pointer to the next part of the packet
-*/
-static char *parse_dns_name(char *raw_name, char *parsed_name, size_t parsed_name_max_len)
-{
-
-    char *label = raw_name;
-    char *name_itr = parsed_name;
-    int name_len = 0;
-
-    do {
-        int sub_name_len = *label;
-        // (len + 1) since we are adding  a '.'
-        name_len += (sub_name_len + 1);
-        if (name_len > parsed_name_max_len) {
-            return NULL;
-        }
-
-        // Copy the sub name that follows the the label
-        memcpy(name_itr, label + 1, sub_name_len);
-        name_itr[sub_name_len] = '.';
-        name_itr += (sub_name_len + 1);
-        label += sub_name_len + 1;
-    } while (*label != 0);
-
-    // Terminate the final string, replacing the last '.'
-    parsed_name[name_len - 1] = '\0';
-    // Return pointer to first char after the name
-    return label + 1;
+    return (uint16_t)(p[0] << 8 | p[1]);
 }
 
-// Parses the DNS request and prepares a DNS response with the IP of the softAP
-int dns_reply_build(const char *req, size_t req_len, char *dns_reply, size_t dns_reply_max_len, dns_reply_lookup_t lookup, void *ctx)
+static void put16(unsigned char *p, uint16_t v)
 {
-    if (req_len > dns_reply_max_len) {
-        return -1;
+    p[0] = (unsigned char)(v >> 8);
+    p[1] = (unsigned char)v;
+}
+
+/* Copies the name at p to parsed as dot-separated text ("" for the root).
+ * Returns the first byte after it, or NULL when it runs past end, has a label
+ * over 63 bytes (or a compression pointer), or does not fit parsed_max. */
+static const unsigned char *parse_dns_name(const unsigned char *p, const unsigned char *end, char *parsed,
+                                           size_t parsed_max)
+{
+    size_t n = 0;
+    for (;;) {
+        if (p >= end) {
+            return NULL;
+        }
+        size_t len = *p++;
+        if (len == 0) {
+            break;
+        }
+        size_t dot = n > 0;
+        if (len > 63 || len > (size_t)(end - p) || n + dot + len + 1 > parsed_max) {
+            return NULL;
+        }
+        if (dot) {
+            parsed[n++] = '.';
+        }
+        memcpy(parsed + n, p, len);
+        n += len;
+        p += len;
     }
+    parsed[n] = '\0';
+    return p;
+}
 
-    // Prepare the reply
-    memset(dns_reply, 0, dns_reply_max_len);
-    memcpy(dns_reply, req, req_len);
-
-    // Endianess of NW packet different from chip
-    dns_header_t *header = (dns_header_t *)dns_reply;
-
-    // Not a standard query
-    if ((header->flags & OPCODE_MASK) != 0) {
-        return 0;
-    }
-
-    // Set question response flag
-    header->flags |= QR_FLAG;
-
-    uint16_t qd_count = ntohs(header->qd_count);
-    uint16_t an_count = 0;
-    header->an_count = 0;
-
-    int reply_len = req_len;
-
-    // Pointer to current answer and question
-    char *cur_ans_ptr = dns_reply + req_len;
-    char *cur_qd_ptr = dns_reply + sizeof(dns_header_t);
+int dns_reply_build(const char *req, size_t req_len, char *reply, size_t reply_max, dns_reply_lookup_t lookup,
+                    void *ctx)
+{
+    const unsigned char *in = (const unsigned char *)req;
+    const unsigned char *end = in + req_len;
+    unsigned char *out = (unsigned char *)reply;
     char name[128];
 
-    // Respond to all questions based on configured rules
-    for (int qd_i = 0; qd_i < qd_count; qd_i++) {
-        char *name_end_ptr = parse_dns_name(cur_qd_ptr, name, sizeof(name));
-        if (name_end_ptr == NULL) {
+    if (req_len < DNS_HEADER_LEN || req_len > reply_max) {
+        return -1;
+    }
+    uint16_t flags = get16(in + 2);
+    if ((flags & (DNS_FLAG_QR | DNS_OPCODE_MASK)) != 0) {
+        return 0; /* a response, or not a standard query */
+    }
+    uint16_t qd_count = get16(in + 4);
+
+    /* Every question must be complete; q ends at the end of the question section. */
+    const unsigned char *q = in + DNS_HEADER_LEN;
+    for (int i = 0; i < qd_count; i++) {
+        q = parse_dns_name(q, end, name, sizeof(name));
+        if (q == NULL || end - q < 4) {
             return -1;
         }
-
-        uint16_t qd_type = (uint16_t)((unsigned char)name_end_ptr[0] << 8 | (unsigned char)name_end_ptr[1]);
-        uint16_t qd_class = (uint16_t)((unsigned char)name_end_ptr[2] << 8 | (unsigned char)name_end_ptr[3]);
-
-        if (qd_type == QD_TYPE_A) {
-            uint32_t ip = lookup(name, ctx);
-            if (ip == 0) {    // no rule applies, continue with another question
-                continue;
-            }
-            if (reply_len + sizeof(dns_answer_t) > dns_reply_max_len) {
-                return -1;
-            }
-            dns_answer_t *answer = (dns_answer_t *)cur_ans_ptr;
-
-            answer->ptr_offset = htons(0xC000 | (cur_qd_ptr - dns_reply));
-            answer->type = htons(qd_type);
-            answer->class = htons(qd_class);
-            answer->ttl = htonl(ANS_TTL_SEC);
-
-            answer->addr_len = htons(sizeof(ip));
-            answer->ip_addr = ip;
-
-            cur_ans_ptr += sizeof(dns_answer_t);
-            reply_len += sizeof(dns_answer_t);
-            an_count++;
-        }
+        q += 4;
     }
-    // Only answer the questions that actually matched a rule. Non-A queries
-    // (e.g. AAAA) are returned with no answers so clients fall back to A.
-    header->an_count = htons(an_count);
-    return reply_len;
+
+    /* The reply: header and questions, then the answers. Records after the
+     * questions (an EDNS OPT) are dropped and their counts zeroed. */
+    size_t reply_len = (size_t)(q - in);
+    memcpy(out, in, reply_len);
+    put16(out + 2, DNS_FLAG_QR | (flags & (DNS_FLAG_RD | DNS_FLAG_CD)));
+    put16(out + 8, 0);
+    put16(out + 10, 0);
+
+    uint16_t an_count = 0;
+    q = in + DNS_HEADER_LEN;
+    for (int i = 0; i < qd_count; i++) {
+        const unsigned char *qname = q;
+        const unsigned char *qd = parse_dns_name(q, end, name, sizeof(name)); /* not NULL: checked above */
+        uint16_t qd_type = get16(qd);
+        uint16_t qd_class = get16(qd + 2);
+        q = qd + 4;
+        /* Only A is answered; AAAA and the rest get none, so clients fall back to A. */
+        if (qd_type != QD_TYPE_A) {
+            continue;
+        }
+        uint32_t ip = lookup(name, ctx);
+        if (ip == 0) {
+            continue; /* no rule applies */
+        }
+        if (reply_len + DNS_ANSWER_LEN > reply_max) {
+            return -1;
+        }
+        unsigned char *a = out + reply_len;
+        put16(a, (uint16_t)(0xC000 | (qname - in))); /* the name: a pointer to the question's */
+        put16(a + 2, qd_type);
+        put16(a + 4, qd_class);
+        put16(a + 6, 0);
+        put16(a + 8, ANS_TTL_SEC);
+        put16(a + 10, sizeof(ip));
+        memcpy(a + 12, &ip, sizeof(ip));
+        reply_len += DNS_ANSWER_LEN;
+        an_count++;
+    }
+    put16(out + 6, an_count);
+    return (int)reply_len;
 }
