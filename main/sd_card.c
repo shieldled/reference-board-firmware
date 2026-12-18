@@ -27,6 +27,8 @@ static sdmmc_card_t *s_card;
 #define SD_CLOSING   1
 #define SD_UNMOUNTED 2
 static atomic_int s_state = SD_UNMOUNTED;
+#define SD_USERS_WAIT_MS 3000
+static atomic_int s_users; /* acquired, not yet released */
 
 static void power(bool on)
 {
@@ -110,7 +112,15 @@ void sd_card_unmount(void)
     }
     bool p = slr_play_stop();
     bool r = slr_rec_stop();
-    if (!p || !r) {
+    /* HTTP transfers stop at their next chunk once s_state leaves SD_MOUNTED;
+     * a client stalled in a receive or send holds on longer. */
+    int n = atomic_load(&s_users);
+    for (int i = 0; i < SD_USERS_WAIT_MS / 10 && n != 0; i++) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+        n = atomic_load(&s_users);
+    }
+    bool u = n == 0;
+    if (!p || !r || !u) {
         ESP_LOGW(TAG, "SD file still open; not unmounting");
         atomic_store(&s_state, SD_UNMOUNTED);
         return;
@@ -123,6 +133,22 @@ void sd_card_unmount(void)
 bool sd_card_is_mounted(void)
 {
     return atomic_load(&s_state) == SD_MOUNTED;
+}
+
+bool sd_card_acquire(void)
+{
+    atomic_fetch_add(&s_users, 1);
+    if (atomic_load(&s_state) != SD_MOUNTED) {
+        atomic_fetch_sub(&s_users, 1);
+        return false;
+    }
+    return true;
+}
+
+void sd_card_release(void)
+{
+    int was = atomic_fetch_sub(&s_users, 1);
+    configASSERT(was > 0);
 }
 
 esp_err_t sd_card_space(uint64_t *total, uint64_t *free_bytes)

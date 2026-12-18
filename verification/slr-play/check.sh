@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=40d9391d93ca24d16cac2713e936ab6a4eaed5a9
+SYNC=52b0bbdfec5ecc7aae8073601ddafd6b02419f74
 D=verification/slr-play
 fail=0
 
@@ -9,17 +9,17 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/slr_play.c 1eebe706795d2e64767b7bbb196ad6a6ff300b2a
+main/slr_play.c fc3e0d0e6acbf3134a09a6098929966d1f6fd8ef
 main/slr_play.h bd840b3a1354b91181c3be9d00f7b7ffd545128e
 main/leds.c 820ed4e2d82152fde57b5bba5280e5340fccbc04
 main/leds.h c5d0084ced78d099f26fc989afa62d3b1248e2a2
 main/config.c e882f148fd6b1575d44c16e2a8dd91c803791966
 main/config.h 47dd7edbba90eed620360ae8ffb130bdbf98cbf5
-main/sd_card.c b395a407894e04b43b81a9212097207676219970
+main/sd_card.c 11b4a16a76ab02d0043a33dfedf558fedc5443ef
 main/slr_rec.c 903c1673c805b45adcaa7a464dbc9c3a00fe95c7
 main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
-main/http_api.c 9e4241656a1d7445584ef910ba6b5df6d5168498
+main/http_api.c df49d71bd458930e0482cd7e10203b26f9edea4f
 main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
 LIST
 

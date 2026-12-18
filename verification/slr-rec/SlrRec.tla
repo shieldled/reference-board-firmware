@@ -147,13 +147,13 @@ T6Take(a) \* xSemaphoreTake(s_stop_sem, remaining) returns with a give: loop aga
 T6Timeout(a) \* 5 s passed: ESP_LOGW, return false
     == /\ pc[a] = "t6" /\ pc' = [pc EXCEPT ![a] = "rf"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 RetTrue(a) \* xSemaphoreGive(s_ctl) and return true
-    == /\ pc[a] = "rt" /\ ctl' = "none" /\ pc' = [pc EXCEPT ![a] = IF a = "Ht" THEN "idle" ELSE IF pp[a] = "ok" THEN "unm" ELSE "unmF"]
+    == /\ pc[a] = "rt" /\ ctl' = "none" /\ \E nx \in (IF a = "Ht" THEN {"idle"} ELSE IF pp[a] = "ok" THEN {"unm", "unmF"} ELSE {"unmF"}) : pc' = [pc EXCEPT ![a] = nx]
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
 RetFalse(a) \* xSemaphoreGive(s_ctl) and return false
     == /\ pc[a] = "rf" /\ ctl' = "none" /\ pc' = [pc EXCEPT ![a] = IF a = "Ht" THEN "idle" ELSE "unmF"]
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
 
-\* ---- sd_card_unmount (main/sd_card.c:102) ----
+\* ---- sd_card_unmount (main/sd_card.c:104) ----
 U0(a) == /\ pc[a] = "idle" /\ pc' = [pc EXCEPT ![a] = "c1"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 U1(a) \* atomic_compare_exchange_strong(&s_state, SD_MOUNTED -> SD_CLOSING)
     == /\ pc[a] = "c1"
@@ -167,9 +167,9 @@ U1P(a) \* bool p = slr_play_stop(): true once the player closed its file (it han
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen>>
 U2(a) \* second caller: waits while s_state == SD_CLOSING, then returns
     == /\ pc[a] = "c2" /\ sd # "C" /\ pc' = [pc EXCEPT ![a] = "done"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
-U3(a) \* esp_vfs_fat_sdcard_unmount, s_state = SD_UNMOUNTED (after slr_play_stop and slr_rec_stop both returned true)
+U3(a) \* esp_vfs_fat_sdcard_unmount, s_state = SD_UNMOUNTED (after slr_play_stop and slr_rec_stop both returned true and the wait for s_users reached 0)
     == /\ pc[a] = "unm" /\ sd' = "U" /\ pc' = [pc EXCEPT ![a] = "done"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
-U3F \* slr_play_stop or slr_rec_stop returned false: s_state = SD_UNMOUNTED, no unmount
+U3F \* slr_play_stop or slr_rec_stop returned false, or users still held the card after SD_USERS_WAIT_MS (the !u case; RetTrue may choose it): s_state = SD_UNMOUNTED, no unmount
     == \E a \in Unm : /\ pc[a] = "unmF" /\ sd' = "U" /\ pc' = [pc EXCEPT ![a] = "done"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 
 \* ---- player task (main/slr_play.c): abstract ----

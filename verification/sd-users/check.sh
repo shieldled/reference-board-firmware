@@ -1,0 +1,51 @@
+#!/bin/sh
+# Checks the SdUsers model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+SYNC=422690ff0a0f3c8f5b32566f288e0ce6eccaabed
+D=verification/sd-users
+fail=0
+
+# 1. covered files unchanged since the sync commit
+while read -r f h; do
+  [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
+done <<LIST
+main/sd_card.c 11b4a16a76ab02d0043a33dfedf558fedc5443ef
+main/sd_card.h a5af614bb528eaf5620165395adb6ce883308723
+main/http_api.c df49d71bd458930e0482cd7e10203b26f9edea4f
+main/slr_play.c fc3e0d0e6acbf3134a09a6098929966d1f6fd8ef
+main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
+main/http_util.c ee547d5cfe85f961ed8d5a19e6967dc8f831fd10
+LIST
+
+# 2. no other tracked file mentions the guarded state
+for id in s_users sd_card_acquire sd_card_release SD_USERS_WAIT_MS; do
+  now=$(git grep --no-color -l -F -e "$id" -- . ':(exclude)verification/' ':(exclude).claude/skills/verify-sd-users' | sort | tr '\n' ' ')
+  old=$(git grep --no-color -l -F -e "$id" "$SYNC" -- . ':(exclude)verification/' ':(exclude).claude/skills/verify-sd-users' | sed "s/^$SYNC://" | sort | tr '\n' ' ')
+  [ "$now" = "$old" ] || { echo "$id: files changed since $SYNC"; fail=1; }
+done
+[ "$fail" = 0 ] || exit 1
+
+# 3. the model checks
+rc=0
+run() { # cfg expected(holds|violated) pattern
+  out=$(sh "$D/run.sh" "$D/SdUsers.tla" "$D/$1.cfg" 2>&1); e=$?
+  case $e in
+    0) got=holds ;;
+    11|12|13|14) if echo "$out" | grep -q "$3"; then got=violated; else got="other-violation"; fi ;;
+    *) got=not-run ;;
+  esac
+  if [ "$got" = "not-run" ]; then echo "$1: expected $2, got not-run"; [ "$rc" = 1 ] || rc=69
+  elif [ "$got" != "$2" ]; then echo "$1: expected $2, got $got"; rc=1
+  else echo "$1: $got"; fi
+}
+run P1 holds "Invariant Inv1 is violated"
+run P2 holds "Invariant Inv2 is violated"
+run P3 holds "Invariant Inv3 is violated"
+run W3 violated "Invariant NoTimeout is violated"
+run M1a violated "Invariant Inv1 is violated"
+run M1b violated "Invariant Inv2 is violated"
+run M2 violated "Invariant Inv1 is violated"
+run M3 violated "Invariant Inv1 is violated"
+run M3b violated "Invariant Inv3 is violated"
+run M4 violated "Invariant Inv1 is violated"
+exit $rc

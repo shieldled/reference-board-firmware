@@ -52,7 +52,9 @@ SD file names must be 1–64 characters of `[A-Za-z0-9._-]` with no leading dot,
 and only the card's root directory is reachable. Without a card, these calls
 answer 503. `DELETE` and `PUT /api/sd/<name>` answer 409 `file in use` for a
 file being recorded or played (in any letter case); downloading it while it records
-returns the data up to its last sync (about a second behind).
+returns the data up to its last sync (about a second behind). A restart or factory reset during
+a transfer ends it: a download is cut off (the chunked response never
+completes), and an upload fails and leaves the old file.
 
 ```sh
 T=$(curl -s -X POST http://shieldled-xxxxxxxxxxxx.local/api/login \
