@@ -98,6 +98,13 @@ namespaces. Deleting keys would only mark the old entries as erased, so a
 stale copy of `k_dev` could stay readable in flash. Erasing the pages removes
 it.
 
+The erase runs on the task that restarts the chip, after the SD card is
+unmounted, and every restart after boot goes through that task's code, so no
+restart cuts the erase short. `POST /api/factory-reset` answers before it
+erases. A 5 s hold while a restart is already under way still erases, unless
+that restart has already checked for a reset (milliseconds before the chip
+resets); then the board restarts unchanged: hold the button again.
+
 `esptool erase-flash` erases everything, including the app. Flashing with
 `write-flash @flash_args` writes only the bootloader, the partition table and
 the app, so NVS, and the provisioning, survive a reflash.

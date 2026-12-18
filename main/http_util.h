@@ -46,9 +46,20 @@ esp_err_t http_register_routes(httpd_handle_t server, const http_route_t *routes
  * rather than draining the unread body. */
 esp_err_t http_rejected(httpd_req_t *req);
 
-/* Restarts the chip after ms, so the response gets out first. From then on
- * every authenticated or body-carrying request answers 503. */
+/* Restarts the chip after ms, from a task of its own, so the response gets
+ * out first and the caller never waits for the SD card. From then on every
+ * authenticated or body-carrying request answers 503. A restart already
+ * scheduled or under way wins: a later call changes nothing. */
 void http_schedule_reboot(int ms);
+/* The same, and the restart erases NVS (factory reset) after the card is
+ * unmounted. */
+void http_schedule_factory_reset(int ms);
+/* Unmounts the card, erases NVS if erase is true or a factory reset was asked
+ * for before this point, and restarts; never returns. The first task to get
+ * here does it; a later caller waits for that restart, and its erase still
+ * happens if the first has not yet checked for one. Every restart after boot
+ * comes through here, so none cuts an erase short. */
+void http_restart_now(bool erase);
 /* Sends 503 and returns true once a restart is scheduled. */
 bool http_reboot_pending(httpd_req_t *req);
 /* When the request's whole body must have arrived (esp_timer time, us). */

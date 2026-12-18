@@ -4,7 +4,7 @@
 \* Every action is one atomic step in the code; the comment names the code it mirrors.
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS Slots, Cap, MaxGen, MaxTicket, Unm, Pl  \* Unm: the button task and/or the esp_timer task ("B1", "B2"): sd_card_unmount
+CONSTANTS Slots, Cap, MaxGen, MaxTicket, Unm, Pl  \* Unm: the button task and/or the reboot task ("B1", "B2"): sd_card_unmount
 
 Stoppers == {"Ht"} \cup Unm  \* callers of slr_rec_stop
 Actors == {"Ag", "Ht", "Wr"} \cup Unm

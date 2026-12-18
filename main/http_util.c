@@ -2,10 +2,14 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "http_util.h"
 
+#include <stdatomic.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_check.h"
@@ -13,6 +17,7 @@
 #include "sodium.h"
 
 #include "auth.h"
+#include "config.h"
 #include "sd_card.h"
 
 static const char *TAG = "http";
@@ -23,7 +28,13 @@ static const char *TAG = "http";
 #define BODY_BASE_US  (10 * 1000000LL)
 #define BODY_MIN_RATE 8192
 
-static volatile bool s_reboot_pending;
+#define REBOOT_STACK 4096 /* as the button task, which ran the factory reset alone before */
+
+static atomic_bool s_reboot_pending;
+/* The first task in http_restart_now restarts the chip; s_erase asks it to
+ * erase NVS first. */
+static atomic_bool s_restart_owned;
+static atomic_bool s_erase;
 
 static const char *status_line(int status)
 {
@@ -233,25 +244,43 @@ bool http_require_auth(httpd_req_t *req)
     return false;
 }
 
-static void reboot_cb(void *arg)
+void http_restart_now(bool erase)
 {
-    (void)arg;
+    if (erase) {
+        atomic_store(&s_erase, true);
+    }
+    atomic_store(&s_reboot_pending, true);
+    if (atomic_exchange(&s_restart_owned, true)) {
+        for (;;) {
+            vTaskDelay(portMAX_DELAY); /* the owner restarts the chip, erasing first if asked in time */
+        }
+    }
     sd_card_unmount();
+    if (atomic_load(&s_erase) && config_factory_reset() != ESP_OK) {
+        ESP_LOGE(TAG, "factory reset: erasing NVS failed");
+    }
     esp_restart();
+}
+
+static void reboot_task(void *arg)
+{
+    vTaskDelay(pdMS_TO_TICKS((intptr_t)arg));
+    http_restart_now(false);
 }
 
 void http_schedule_reboot(int ms)
 {
-    static esp_timer_handle_t t;
-    if (t == NULL) {
-        const esp_timer_create_args_t args = { .callback = reboot_cb, .name = "reboot" };
-        if (esp_timer_create(&args, &t) != ESP_OK) {
-            sd_card_unmount();
-            esp_restart();
-        }
+    if (atomic_exchange(&s_reboot_pending, true)) {
+        return; /* a restart is already on its way */
     }
-    s_reboot_pending = true;
     ESP_LOGW(TAG, "restarting in %d ms", ms);
-    esp_timer_stop(t);
-    esp_timer_start_once(t, (uint64_t)ms * 1000);
+    if (xTaskCreate(reboot_task, "reboot", REBOOT_STACK, (void *)(intptr_t)ms, 5, NULL) != pdPASS) {
+        http_restart_now(false); /* no memory for a task: restart from the caller's */
+    }
+}
+
+void http_schedule_factory_reset(int ms)
+{
+    atomic_store(&s_erase, true);
+    http_schedule_reboot(ms);
 }

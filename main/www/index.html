@@ -538,7 +538,7 @@ $('reboot').onclick = async () => { try { await api('POST', '/api/reboot'); msg(
 $('logout').onclick = async () => { await api('POST', '/api/logout').catch(() => {}); setToken(null); };
 $('reset').onclick = async () => {
   if (!confirm('Erase all settings and the ShieldNet key, and return to setup mode?')) return;
-  try { await api('POST', '/api/factory-reset'); msg('Erased; the device restarts in setup mode.', true); }
+  try { await api('POST', '/api/factory-reset'); msg('Erasing; the device restarts in setup mode.', true); }
   catch (e) { msg(e.message); }
 };
 
