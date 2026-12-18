@@ -224,7 +224,6 @@
         <label for="wpass">Password</label>
         <input type="password" id="wpass" maxlength="64" autocomplete="new-password">
         <button id="wifi" class="secondary">Change Wi-Fi and restart</button>
-        <div class="hint hidden" id="wifirev"></div>
       </div>
 
       <div class="card">
@@ -317,9 +316,6 @@ async function refresh() {
       tile('Uptime', uptime(s.uptime_s)),
       tile('Free RAM', Math.round(s.free_internal / 1024) + ' KiB',
            'min ' + Math.round(s.min_free_internal / 1024) + ' · PSRAM ' + Math.round(s.free_psram / 1048576) + ' MiB'));
-    $('wifirev').textContent = s.wifi_reverted
-      ? 'The change to "' + s.wifi_reverted + '" did not work (no address within 60 s, or refused by the Wi-Fi driver); the device went back to this network.' : '';
-    $('wifirev').classList.toggle('hidden', !s.wifi_reverted);
     if (!$('admin').classList.contains('hidden')) { showDemo(s.demo); refreshRec(); }
   } catch (e) { /* keep the last status */ }
 }
@@ -529,8 +525,8 @@ $('pskset').onclick = async () => {
   catch (e) { msg(e.message); }
 };
 $('wifi').onclick = async () => {
-  if (!confirm('Change Wi-Fi and restart? If the device gets no address on the new network within 60 s, it comes back on this one.')) return;
-  try { await api('PUT', '/api/wifi', { ssid: $('ssid').value, password: $('wpass').value }); msg('Restarting on the new network; if it gets no address within 60 s, the device comes back on this one.', true); }
+  if (!confirm('Change Wi-Fi and restart? With wrong credentials the device stays offline until a factory reset.')) return;
+  try { await api('PUT', '/api/wifi', { ssid: $('ssid').value, password: $('wpass').value }); msg('Restarting…', true); }
   catch (e) { msg(e.message); }
 };
 $('chpw').onclick = async () => {
