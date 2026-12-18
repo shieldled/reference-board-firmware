@@ -15,6 +15,7 @@
 #include "sdmmc_cmd.h"
 
 #include "board.h"
+#include "sd_replace.h"
 #include "slr_play.h"
 #include "slr_rec.h"
 
@@ -94,6 +95,13 @@ esp_err_t sd_card_init(void)
         power(false);
         ESP_LOGE(TAG, "mount failed: %s", esp_err_to_name(err));
         return err;
+    }
+    /* Before the card is visible to anyone: finish an upload a power cut interrupted. */
+    sd_replace_result_t rr = sd_replace_recover(SD_MOUNT_POINT);
+    if (rr == SD_REPLACE_RECOVERED) {
+        ESP_LOGW(TAG, "interrupted upload recovered");
+    } else if (rr != SD_REPLACE_OK) {
+        ESP_LOGE(TAG, "interrupted upload NOT recovered: check the card on a PC");
     }
     atomic_store(&s_state, SD_MOUNTED);
     ESP_LOGI(TAG, "mounted at %s", SD_MOUNT_POINT);

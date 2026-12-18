@@ -26,6 +26,7 @@
 #include "leds.h"
 #include "net.h"
 #include "sd_card.h"
+#include "sd_replace.h"
 #include "slr_files.h"
 #include "slr_play.h"
 #include "slr_rec.h"
@@ -569,8 +570,7 @@ static esp_err_t h_factory_reset(httpd_req_t *req)
 
 #define SD_PREFIX   "/api/sd/"
 #define SD_NAME_MAX 64
-#define SD_TMP      SD_MOUNT_POINT "/~upload.tmp"
-#define SD_OLD      SD_MOUNT_POINT "/~upload.old"
+#define SD_TMP      SD_MOUNT_POINT "/" SD_REPLACE_TMP
 #if CONFIG_FW_SD_ENABLE
 #define SD_MAX_BODY ((size_t)CONFIG_FW_SD_MAX_UPLOAD_KB * 1024)
 #else
@@ -706,9 +706,18 @@ static esp_err_t sd_put(httpd_req_t *req)
     }
     slr_files_lock();
     bool in_use = slr_files_busy(path);
+    /* Before SD_TMP is rewritten: finish a replace a failed upload left behind. */
+    bool stuck = sd_replace_recover(SD_MOUNT_POINT) == SD_REPLACE_STUCK;
     slr_files_unlock();
     if (in_use) {
         return http_send_error(req, 409, "file in use");
+    }
+    if (stuck) {
+        return http_send_error(req, 500, "interrupted upload not recovered");
+    }
+    struct stat st;
+    if (stat(path, &st) == 0 && !S_ISREG(st.st_mode)) {
+        return http_send_error(req, 409, "not a file");
     }
     /* Into a temporary file first, so a failed upload leaves the old file. */
     FILE *f = fopen(SD_TMP, "wb");
@@ -739,26 +748,22 @@ static esp_err_t sd_put(httpd_req_t *req)
         remove(SD_TMP);
         return http_send_error(req, 503, "no SD card");
     }
-    /* FAT rename does not overwrite: move the old file aside first, and put
-     * it back if the new one cannot take its name. */
+    /* sd_replace_commit journals the swap; sd_replace_recover (at mount
+     * and above) finishes it after a power cut. */
     slr_files_lock();
     if (slr_files_busy(path)) {
         remove(SD_TMP);
         slr_files_unlock();
         return http_send_error(req, 409, "file in use");
     }
-    remove(SD_OLD);
-    bool had_old = rename(path, SD_OLD) == 0;
-    if (rename(SD_TMP, path) != 0) {
-        if (had_old) {
-            rename(SD_OLD, path);
-        }
-        remove(SD_TMP);
-        slr_files_unlock();
+    sd_replace_result_t rr = sd_replace_commit(SD_MOUNT_POINT, path + sizeof(SD_MOUNT_POINT));
+    slr_files_unlock();
+    if (rr == SD_REPLACE_NOT_FILE) {
+        return http_send_error(req, 409, "not a file");
+    }
+    if (rr != SD_REPLACE_OK) {
         return http_send_error(req, 500, "rename failed");
     }
-    remove(SD_OLD);
-    slr_files_unlock();
     cJSON *o = cJSON_CreateObject();
     cJSON_AddBoolToObject(o, "ok", true);
     cJSON_AddNumberToObject(o, "bytes", (double)req->content_len);
@@ -785,6 +790,11 @@ static esp_err_t sd_delete(httpd_req_t *req)
     if (slr_files_busy(path)) {
         slr_files_unlock();
         return http_send_error(req, 409, "file in use");
+    }
+    /* After a replace cut inside a FAT rename, the name may share its clusters with a ~ name. */
+    if (sd_replace_recover(SD_MOUNT_POINT) == SD_REPLACE_STUCK) {
+        slr_files_unlock();
+        return http_send_error(req, 500, "interrupted upload not recovered");
     }
     int rc = remove(path);
     slr_files_unlock();

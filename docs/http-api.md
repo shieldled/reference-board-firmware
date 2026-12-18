@@ -55,6 +55,13 @@ file being recorded or played (in any letter case); downloading it while it reco
 returns the data up to its last sync (about a second behind). A restart or factory reset during
 a transfer ends it: a download is cut off (the chunked response never
 completes), and an upload fails and leaves the old file.
+`PUT` onto a folder answers 409 `not a file` (folders come only from a PC).
+A replace is journalled in the hidden `~upload.jnl`: after a power cut during
+it, the next start leaves either the old or the new file under its name. If
+that cannot be finished, the log says `interrupted upload NOT recovered`,
+and uploads and `DELETE` answer 500 `interrupted upload not recovered` until
+the card has been checked on a PC (`chkdsk` or `fsck.vfat`) and its `~upload.*` files
+deleted (a delete could free space a hidden copy still uses).
 
 ```sh
 T=$(curl -s -X POST http://shieldled-xxxxxxxxxxxx.local/api/login \

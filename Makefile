@@ -6,7 +6,7 @@
 #                                files keep your ownership)
 #   make flash PORT=/dev/ttyACM0
 #   make monitor PORT=/dev/ttyACM0
-#   make host-test               .slr codec and tool tests (host cc + python3)
+#   make host-test               .slr codec, tool and SD upload tests (host cc + python3)
 
 SHELL := /bin/bash
 
@@ -40,4 +40,4 @@ clean:
 	rm -rf "$(BUILD_DIR)"
 
 host-test: submodules
-	PYTHONDONTWRITEBYTECODE=1 ASAN_OPTIONS=detect_leaks=0 python3 -m unittest discover -s tools -p 'test_slr.py' -v
+	PYTHONDONTWRITEBYTECODE=1 ASAN_OPTIONS=detect_leaks=0 python3 -m unittest discover -s tools -p 'test_*.py' -v
