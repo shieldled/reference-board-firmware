@@ -59,7 +59,7 @@ Memory ordering below sequential consistency; a restart that does not go through
 
 ## Coverage
 
-Covered files: `main/http_util.c`, `main/http_util.h`, `main/button.c`, `main/http_api.c`. Functions: `http_restart_now`, `reboot_task`, `http_schedule_reboot`, `http_schedule_factory_reset`, the factory reset call in `button_task`, `h_factory_reset`. Sync commit `9dac28629ebced261a9880f87590d4bbb348152d`. `check.sh` also fails when the set of files that mention `esp_restart`, `nvs_flash_erase`, `config_factory_reset`, `s_restart_owned` or `http_restart_now` changes.
+Covered files: `main/http_util.c`, `main/http_util.h`, `main/button.c`, `main/http_api.c`. Functions: `http_restart_now`, `reboot_task`, `http_schedule_reboot`, `http_schedule_factory_reset`, the factory reset call in `button_task`, `h_factory_reset`. Sync commit `68df2854279302f776a9336056ca12cfc7a226b1`. `check.sh` also fails when the set of files that mention `esp_restart`, `nvs_flash_erase`, `config_factory_reset`, `s_restart_owned` or `http_restart_now` changes.
 
 ## Changing the promise on purpose
 
