@@ -249,7 +249,7 @@ HPut2 ==
     /\ FileOps /\ pc["H"] = "p2" /\ ((~(recB = pf["H"] \/ plB = pf["H"]) /\ ex' = ex \cup {pf["H"]} /\ badRem' = (badRem \/ (pf["H"] \in ex /\ (fdOpen = pf["H"] \/ recFd = pf["H"]))) /\ delNfd' = (delNfd \/ (pf["H"] \in ex /\ nfdOpen = pf["H"]))) \/ ((recB = pf["H"] \/ plB = pf["H"]) /\ UNCHANGED <<ex, badRem, delNfd>>)) /\ pc' = [pc EXCEPT !["H"] = "idle"]
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, cmd, mySeq, got, tgt, pf, pp, cur, endRet, pErr, tOk>>
 
-\* start_locked main/slr_rec.c:507-517: under slr_files_lock, user_busy(REC) || user_busy(PLAY), exists, open(O_EXCL), set_busy
+\* start_locked main/slr_rec.c:518-530: under slr_files_lock, user_busy(REC) || user_busy(PLAY), no upload journal, exists, open(O_EXCL), set_busy
 HRec(f) ==
     /\ FileOps /\ pc["H"] = "idle" /\ recB = 0 /\ plB = 0 /\ f \notin ex /\ ex' = ex \cup {f} /\ recB' = f /\ recFd' = f
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, delNfd, badRem, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, pc, cmd, mySeq, got, tgt, pf, pp, cur, endRet, pErr, tOk>>

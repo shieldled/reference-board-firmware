@@ -26,7 +26,7 @@ Init ==
     /\ pc = [a \in Actors |-> "idle"] /\ myT = [a \in Actors |-> 0] /\ wItemT = 0 /\ wRet = "idle" /\ fgen = 0
     /\ pbusy = FALSE /\ pp = [a \in Actors |-> "none"]
 
-\* ---- agent task: slr_rec_push (main/slr_rec.c:395) ----
+\* ---- agent task: slr_rec_push (main/slr_rec.c:406) ----
 AgOn \* if (!atomic_load(&s_on)) return;
     == /\ pc["Ag"] = "idle" /\ on /\ pc' = [pc EXCEPT !["Ag"] = "g"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 AgGen \* gen = atomic_load(&s_gen)
@@ -86,7 +86,7 @@ WrStop4 \* STOP: xSemaphoreGive(s_stop_sem)
     == /\ pc["Wr"] = "stop4" /\ sem' = (IF sem < 1 THEN sem + 1 ELSE sem) /\ pc' = [pc EXCEPT !["Wr"] = "idle"]
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 
-\* ---- HTTP task: slr_rec_start (main/slr_rec.c start_locked, main/slr_rec.c:471), under s_ctl ----
+\* ---- HTTP task: slr_rec_start (main/slr_rec.c start_locked, main/slr_rec.c:482), under s_ctl ----
 HtBeginStart == /\ pc["Ht"] = "idle" /\ pc' = [pc EXCEPT !["Ht"] = "s1"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 HtS1 \* xSemaphoreTake(s_ctl)
     == /\ pc["Ht"] = "s1" /\ ctl = "none" /\ ctl' = "Ht" /\ pc' = [pc EXCEPT !["Ht"] = "s2"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
@@ -100,7 +100,7 @@ HtS3 \* atomic_load(&s_stop_queued) -> ESP_ERR_INVALID_STATE (s_on is not tested
        /\ IF ~stopQ THEN (pc' = [pc EXCEPT !["Ht"] = "s4"] /\ UNCHANGED ctl)
           ELSE (pc' = [pc EXCEPT !["Ht"] = "idle"] /\ ctl' = "none")
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
-HtS4 \* under slr_files_lock: user_busy(REC) || user_busy(PLAY) check, open(O_EXCL), set_busy (main/slr_rec.c:508)
+HtS4 \* under slr_files_lock: user_busy(REC) || user_busy(PLAY) check, open(O_EXCL), set_busy (main/slr_rec.c:519)
     == /\ pc["Ht"] = "s4"
        /\ IF ~busy /\ ~pbusy THEN (busy' = TRUE /\ fdOpen' = TRUE /\ pc' = [pc EXCEPT !["Ht"] = "s5"] /\ UNCHANGED ctl)
           ELSE (pc' = [pc EXCEPT !["Ht"] = "idle"] /\ ctl' = "none" /\ UNCHANGED <<busy, fdOpen, fgen, pbusy, pp>>)
@@ -117,7 +117,7 @@ HtS7 \* atomic_store(&s_on, true), then xSemaphoreGive(s_ctl)
     == /\ pc["Ht"] = "s7" /\ on' = TRUE /\ ctl' = "none" /\ pc' = [pc EXCEPT !["Ht"] = "idle"]
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
 
-\* ---- slr_rec_stop_reason (main/slr_rec.c:579), by HTTP (also stop on layout change) or an unmounter ----
+\* ---- slr_rec_stop_reason (main/slr_rec.c:592), by HTTP (also stop on layout change) or an unmounter ----
 HtBeginStop == /\ pc["Ht"] = "idle" /\ pc' = [pc EXCEPT !["Ht"] = "t1"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, ctl, myT, wItemT, wRet, fgen, pbusy, pp>>
 T1(a) \* xSemaphoreTake(s_ctl)
     == /\ pc[a] = "t1" /\ ctl = "none" /\ ctl' = a /\ pc' = [pc EXCEPT ![a] = "t2"] /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
