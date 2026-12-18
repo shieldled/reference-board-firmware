@@ -459,7 +459,7 @@ function setMax() {
 $('ltype').onchange = setMax;
 $('save').onclick = async () => {
   try {
-    const r = await api('PUT', '/api/config', { brightness: +$('bright').value, led_type: $('ltype').value,
+    const r = await api('PUT', '/api/config', { led_type: $('ltype').value,
       leds: +$('leds').value, label: $('label').value, port: +$('port').value });
     msg(r.restart_required ? 'Saved; restart to use the new port.' : 'Saved.', true);
     $('title').textContent = r.label; refresh();

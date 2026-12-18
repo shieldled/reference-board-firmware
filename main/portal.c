@@ -116,6 +116,8 @@ static esp_err_t h_provision(httpd_req_t *req)
     const char *psk_hex = http_json_str(body, "psk");
     const char *label = http_json_str(body, "label");
     const char *admin = http_json_str(body, "admin_password");
+    /* Omitted: an open network. Present but not a string: refused. */
+    bool wpass_typed = wpass != NULL || cJSON_GetObjectItemCaseSensitive(body, "wifi_password") == NULL;
     if (wpass == NULL) {
         wpass = "";
     }
@@ -123,8 +125,10 @@ static esp_err_t h_provision(httpd_req_t *req)
     const char *problem = NULL;
     if (ssid == NULL || ssid[0] == '\0' || strlen(ssid) > CFG_SSID_MAX) {
         problem = "ssid: 1-32 characters";
-    } else if (strlen(wpass) > CFG_WIFI_PASS_MAX || (wpass[0] != '\0' && strlen(wpass) < 8)) {
-        problem = "wifi_password: empty (open network) or 8-64 characters";
+    } else if (!wpass_typed || strlen(wpass) > CFG_WIFI_PASS_MAX || (wpass[0] != '\0' && strlen(wpass) < 8) ||
+               (strlen(wpass) == CFG_WIFI_PASS_MAX && !is_hex64(wpass))) {
+        /* The Wi-Fi driver may refuse 64 characters that are not hex at boot. */
+        problem = "wifi_password: empty (open network), 8-63 characters or 64 hex digits";
     } else if (!is_hex64(psk_hex)) {
         problem = "psk: 64 hexadecimal digits";
     } else if (admin == NULL || strlen(admin) < 8 || strlen(admin) > 128) {
@@ -155,11 +159,13 @@ static esp_err_t h_provision(httpd_req_t *req)
     esp_err_t err = config_set_kdev(k_dev, device_id);
     sodium_memzero(k_dev, sizeof(k_dev));
     if (err == ESP_OK) err = config_set_wifi(ssid, wpass);
-    if (err == ESP_OK) err = config_set_password(admin);
     if (err == ESP_OK && label != NULL && label[0] != '\0') {
         fw_settings_t s;
         err = config_update(set_label, (void *)label, &s);
     }
+    /* Last: config_is_provisioned() needs pwhash, so a failure above leaves
+     * the board in setup mode. */
+    if (err == ESP_OK) err = config_set_password(admin);
     wipe_secrets(body);
     cJSON_Delete(body);
     if (err != ESP_OK) {

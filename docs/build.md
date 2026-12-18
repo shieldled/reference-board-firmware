@@ -111,8 +111,9 @@ cd build && esptool --chip esp32s3 -p /dev/ttyACM0 -b 921600 write-flash @flash_
 If the port does not appear or flashing does not start, hold BOOT, press
 RESET, then release BOOT to enter the ROM bootloader.
 
-Flashing does not erase NVS, so the provisioning survives a reflash. To start
-from scratch:
+Flashing does not erase NVS, so the provisioning survives a reflash, unless
+the new firmware cannot read it (see [Flash layout](partitions.md#factory-reset)).
+To start from scratch:
 
 - hold the button for 5 s (factory reset), or
 - run `esptool --chip esp32s3 -p /dev/ttyACM0 erase-flash` before flashing.

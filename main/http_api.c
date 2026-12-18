@@ -287,7 +287,7 @@ typedef struct {
     const cJSON *body;
     const char *problem;
     bool geometry_changed;
-    bool port_changed;
+    bool bright_given;
 } config_req_t;
 
 static bool apply_config(fw_settings_t *s, void *arg)
@@ -333,7 +333,7 @@ static bool apply_config(fw_settings_t *s, void *arg)
         strlcpy(s->label, label->valuestring, sizeof(s->label));
     }
     r->geometry_changed = rgbw != s->rgbw || leds != s->leds;
-    r->port_changed = port != s->sn_port;
+    r->bright_given = has_bright;
     s->rgbw = rgbw;
     s->leds = (uint16_t)leds;
     s->brightness = (uint8_t)bright;
@@ -367,14 +367,19 @@ static esp_err_t h_config_put(httpd_req_t *req)
         ESP_LOGW(TAG, "playback did not stop on a layout change");
     }
     leds_set_layout(s.rgbw, s.leds);
-    leds_set_brightness(s.brightness);
+    if (r.bright_given) {
+        /* Otherwise a controller's SET_BRIGHTNESS stays in effect. */
+        leds_set_brightness(s.brightness);
+    }
     sn_server_set_label(s.label);
     if (r.geometry_changed) {
         /* The controller's DEVICE_INFO no longer describes the strips. */
         sn_server_end_session();
     }
+    sn_server_info_t sn;
+    sn_server_get_info(&sn); /* the port ShieldNet was started with */
     cJSON *o = config_json(&s);
-    cJSON_AddBoolToObject(o, "restart_required", r.port_changed);
+    cJSON_AddBoolToObject(o, "restart_required", s.sn_port != sn.port);
     return http_send_json(req, 200, o);
 }
 
