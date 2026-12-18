@@ -564,10 +564,7 @@ static esp_err_t h_factory_reset(httpd_req_t *req)
     if (!http_require_auth(req)) {
         return http_rejected(req);
     }
-    if (config_factory_reset() != ESP_OK) {
-        return http_send_error(req, 500, "erase failed");
-    }
-    http_schedule_reboot(1000);
+    http_schedule_factory_reset(1000);
     return http_send_ok(req);
 }
 
