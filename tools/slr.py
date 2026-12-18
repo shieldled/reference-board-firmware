@@ -288,6 +288,8 @@ def cmd_verify(args):
 
 
 def cmd_extract(args):
+    if os.path.exists(args.out) and os.path.samefile(args.file, args.out):
+        raise ValueError("the output is the input file")
     read_header(args.file)
     gen = iter_records(args.file)
     with open(args.out, "wb") as out:
@@ -325,15 +327,17 @@ def cmd_synth(args, parser):
     if end_t >= T_LIMIT:
         parser.error("frames / fps is too long: the END time would reach 2^62 microseconds")
     npx = args.strips * args.leds
-    frames = []
-    for k in range(args.frames):
-        px = bytearray(npx * 4)
-        for i in range(npx):
-            px[4 * i] = (i + k * 3) & 255
-            px[4 * i + 1] = (i // 2 + k * 5) & 255
-            px[4 * i + 2] = (k * 7) & 255
-        frames.append((round(k * 1e6 / args.fps), bytes(px)))
-    write_file(args.out, args.strips, args.rgbw, args.leds, frames, end_t_us=end_t)
+
+    def frames():
+        for k in range(args.frames):
+            px = bytearray(npx * 4)
+            for i in range(npx):
+                px[4 * i] = (i + k * 3) & 255
+                px[4 * i + 1] = (i // 2 + k * 5) & 255
+                px[4 * i + 2] = (k * 7) & 255
+            yield (round(k * 1e6 / args.fps), bytes(px))
+
+    write_file(args.out, args.strips, args.rgbw, args.leds, frames(), end_t_us=end_t)
     return 0
 
 
