@@ -165,3 +165,9 @@ sd_replace_result_t sd_replace_recover(const char *dir)
     }
     return remove(jnl) == 0 ? SD_REPLACE_RECOVERED : SD_REPLACE_STUCK;
 }
+
+bool sd_replace_pending(const char *dir)
+{
+    char jnl[PATH_CAP];
+    return !join(jnl, dir, SD_REPLACE_JNL, strlen(SD_REPLACE_JNL)) || exists(jnl);
+}

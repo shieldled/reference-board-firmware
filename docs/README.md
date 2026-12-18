@@ -31,7 +31,7 @@ main/effects.c      demo effects
 main/http_api.c     station HTTP API; auth.c sessions; http_util.c helpers
 main/button.c, status_led.c, sd_card.c, oled.c
 main/slr_files.c    which .slr files are open (recorder, player), shared by the file API
-main/slr_rec.c      records the controller's frames to a .slr file on the SD card
+main/slr_rec.c      records the controller's frames to a .slr file on the SD card (host-tested)
 main/slr_play.c     plays .slr files from the SD card as the third LED source
 main/www/           provision.html, index.html (embedded)
 components/shieldnet/  libshieldnet submodule + IDF component

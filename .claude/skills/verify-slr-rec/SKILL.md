@@ -40,24 +40,24 @@ Diff the covered files against the sync commit, update each affected action from
 
 | Action | Code | Atomic unit | Guarded state |
 |---|---|---|---|
-| AgOn, AgGen, AgTake, AgSend, AgSendFail | `slr_rec_push` main/slr_rec.c:395 | one atomic load, one queue op | s_on, s_gen, s_free, s_work |
-| WrRecv, WrStart, WrFrame, WrErr, WrFin1-3, WrStop1-4 | writer_task, on_start, on_frame, finish main/slr_rec.c:227-371 | one queue receive, one atomic store, close, one locked region | s_on, s_done_ticket, s_stop_queued, busy slot |
-| HtS1-HtS7 (HtS3 tests only `s_stop_queued`, not `s_on`; HtS4 tests the REC and PLAY slots, main/slr_rec.c:508), HtS6Fail | `start_locked` main/slr_rec.c:471 | mutex take, one locked region, atomic add, queue send | s_ctl, s_gen, s_work, busy slot |
-| T1-T6, RetTrue, RetFalse | `slr_rec_stop_reason` main/slr_rec.c:579 | as above | s_stop_queued, s_done_ticket, s_stop_sem |
+| AgOn, AgGen, AgTake, AgSend, AgSendFail | `slr_rec_push` main/slr_rec.c:406 | one atomic load, one queue op | s_on, s_gen, s_free, s_work |
+| WrRecv, WrStart, WrFrame, WrErr, WrFin1-3, WrStop1-4 | writer_task, on_start, on_frame, finish main/slr_rec.c:237-382 | one queue receive, one atomic store, close, one locked region | s_on, s_done_ticket, s_stop_queued, busy slot |
+| HtS1-HtS7 (HtS3 tests only `s_stop_queued`, not `s_on`; HtS4 tests the REC and PLAY slots, main/slr_rec.c:519), HtS6Fail | `start_locked` main/slr_rec.c:482 | mutex take, one locked region, atomic add, queue send | s_ctl, s_gen, s_work, busy slot |
+| T1-T6, RetTrue, RetFalse | `slr_rec_stop_reason` main/slr_rec.c:592 | as above | s_stop_queued, s_done_ticket, s_stop_sem |
 | U0-U3, U1P, U3F | `sd_card_unmount` main/sd_card.c:112 (U1P: `slr_play_stop()`, then `slr_rec_stop()`, the wait for `s_users` and the `!p \|\| !r \|\| !u` branch, RetTrue/RetFalse) | one compare-exchange, one player stop (true or timeout) | SD_CLOSING, pbusy, pp |
 | PlStart, PlEnd | the player's swap and `end_show` (main/slr_play.c, `start_file`, `end_show`): `slr_files_set_busy(SLR_USER_PLAY, ...)` | one locked region; one task handles START and STOP in order | pbusy |
 
 ## Bounds and assumptions
 
-The player is only its busy slot: `PlStart` (needs `sd = M` and no recording busy) and `PlEnd` at any time, as one task handling START and STOP in order (a START in flight when the unmount's compare-exchange happens finishes before the player's STOP is handled, so it is covered by the stop). `slr_play_stop` is abstract: true closes the show, false (5 s timeout) leaves it. One slot (`Slots = {1}`), `Cap = 3`, two recordings, two stop tickets, the stop semaphore capped at 1, one or two unmounters. Sends to `s_free` never fail (its capacity equals the slot count). Allocation and name errors in `start_locked` behave like the HtS2 refusal. The 30 s wait limit of the second `sd_card_unmount` caller is not modelled: that caller waits until `SD_CLOSING` ends. `fgen` is a ghost variable (the gen of the start that opened the file).
+The player is only its busy slot: `PlStart` (needs `sd = M` and no recording busy) and `PlEnd` at any time, as one task handling START and STOP in order (a START in flight when the unmount's compare-exchange happens finishes before the player's STOP is handled, so it is covered by the stop). `slr_play_stop` is abstract: true closes the show, false (5 s timeout) leaves it. One slot (`Slots = {1}`), `Cap = 3`, two recordings, two stop tickets, the stop semaphore capped at 1, one or two unmounters. Sends to `s_free` never fail (its capacity equals the slot count). Allocation and name errors, an existing file and an unsettled upload replace (`sd_replace_pending`) in `start_locked` behave like the HtS2 refusal. The 30 s wait limit of the second `sd_card_unmount` caller is not modelled: that caller waits until `SD_CLOSING` ends. `fgen` is a ghost variable (the gen of the start that opened the file).
 
 ## Not covered
 
-File contents, timing (5 s, 1 s sync), PAD and END records, the HTTP handlers and their busy checks (`slr_files_busy`), the player's own logic (see verify-slr-play), the SD hardware. A caller that loses the `SD_CLOSING` race returns while the winner may still be stopping (and, after a stop timeout, the board restarts without unmounting). A new writer in a file git does not track is not covered.
+File contents, timing (5 s, 1 s sync), PAD and END records (END's time and the counts an ended recording reports: `tools/test_slr_rec.py`), the HTTP handlers and their busy checks (`slr_files_busy`), the player's own logic (see verify-slr-play), the SD hardware. A caller that loses the `SD_CLOSING` race returns while the winner may still be stopping (and, after a stop timeout, the board restarts without unmounting). A new writer in a file git does not track is not covered.
 
 ## Coverage
 
-`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `565ee23a393a7c14e714120718e83c61f65df094`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
+`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `225b7e6c85aff8fd252b0ee84421ed41dc87a0dc`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
 
 ## Changing the promise on purpose
 

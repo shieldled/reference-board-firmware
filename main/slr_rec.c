@@ -25,6 +25,7 @@
 #include "board.h"
 #include "leds.h"
 #include "sd_card.h"
+#include "sd_replace.h"
 #include "slr_files.h"
 #include "slr_format.h"
 
@@ -56,6 +57,7 @@ typedef struct {
     void    *lz4;
     uint8_t *stage;
     char     reason[24];
+    int64_t  stop_at;        /* K_STOP: esp_timer time of the stop request */
 } work_t;
 
 typedef struct {
@@ -139,6 +141,8 @@ typedef struct {
     uint64_t last_t;
     uint32_t frames;
     uint64_t total;          /* bytes appended so far; the file catches up at each sync */
+    uint64_t written;        /* bytes write() took */
+    uint32_t frames_written; /* frames wholly in those bytes */
     bool     dirty;
     int64_t  last_sync;
 } wr_t;
@@ -159,8 +163,13 @@ static bool write_all(wr_t *w)
     }
     if (r != (ssize_t)w->stage_len) {
         ESP_LOGE(TAG, "write failed: %d of %u (errno %d)", (int)r, (unsigned)w->stage_len, errno);
+        if (r > 0) {
+            w->written += (uint64_t)r;
+        }
         return false;
     }
+    w->written += w->stage_len;
+    w->frames_written = w->frames;
     w->stage_len = 0;
     return true;
 }
@@ -224,7 +233,8 @@ static bool do_sync(wr_t *w)
     return true;
 }
 
-static void finish(wr_t *w, const char *reason)
+/* stop_at: the esp_timer time the recording stopped, 0 when not known. */
+static void finish(wr_t *w, const char *reason, int64_t stop_at)
 {
     atomic_store(&s_on, false);
     char why[24];
@@ -234,7 +244,7 @@ static void finish(wr_t *w, const char *reason)
         uint8_t end[SLR_REC_HEADER_SIZE];
         uint64_t t = 0;
         if (w->frames > 0) {
-            int64_t el = esp_timer_get_time() - w->t0;
+            int64_t el = stop_at - w->t0;
             t = el > 0 && (uint64_t)el > w->last_t ? (uint64_t)el : w->last_t;
         }
         slr_end_encode(w->file_id, t, end);
@@ -257,12 +267,12 @@ static void finish(wr_t *w, const char *reason)
     w->stage = NULL;
     w->stage_len = 0;
     w->open = false;
-    st_set_progress(w->frames, w->total);
+    st_set_progress(w->frames_written, w->written);
     st_set_reason(why);
     slr_files_lock();
     slr_files_set_busy(SLR_USER_REC, NULL);
     slr_files_unlock();
-    ESP_LOGI(TAG, "recording ended (%s): %u frames, stack high-water %u bytes", why, (unsigned)w->frames,
+    ESP_LOGI(TAG, "recording ended (%s): %u frames, stack high-water %u bytes", why, (unsigned)w->frames_written,
              (unsigned)uxTaskGetStackHighWaterMark(NULL));
 }
 
@@ -287,7 +297,7 @@ static void on_start(wr_t *w, const work_t *it)
     uint8_t hdr[SLR_HEADER_SIZE];
     slr_header_encode(BOARD_STRIP_COUNT, w->rgbw, w->leds, created_us, w->file_id, hdr);
     if (!append(w, hdr, sizeof(hdr))) {
-        finish(w, REASON_WRITE);
+        finish(w, REASON_WRITE, 0);
     }
 }
 
@@ -300,8 +310,9 @@ static void on_frame(wr_t *w, uint8_t i)
         return;
     }
     if (m->rgbw != w->rgbw || m->leds != w->leds || m->n > 4 * w->leds) {
+        const int64_t at = m->t; /* the slot may be reused once it is free */
         xQueueSend(s_free, &i, 0);
-        finish(w, REASON_LAYOUT);
+        finish(w, REASON_LAYOUT, at);
         return;
     }
     if (!w->t0_set) {
@@ -316,18 +327,18 @@ static void on_frame(wr_t *w, uint8_t i)
     size_t n = slr_frame_encode(w->file_id, t_us, s_slot_px[i], m->n, w->lz4, s_enc, ENC_BYTES);
     xQueueSend(s_free, &i, 0);
     if (n == 0 || !append(w, s_enc, n)) {
-        finish(w, REASON_WRITE);
+        finish(w, REASON_WRITE, 0);
         return;
     }
     w->dirty = true;
     w->frames++;
     st_set_progress(w->frames, w->total);
     if (w->total > SIZE_LIMIT) {
-        finish(w, REASON_SIZE);
+        finish(w, REASON_SIZE, 0);
         return;
     }
     if (esp_timer_get_time() - w->last_sync >= SYNC_US && !do_sync(w)) {
-        finish(w, REASON_WRITE);
+        finish(w, REASON_WRITE, 0);
     }
 }
 
@@ -344,7 +355,7 @@ static void writer_task(void *arg)
         work_t it;
         if (xQueueReceive(s_work, &it, wait) != pdTRUE) {
             if (w.open && w.dirty && esp_timer_get_time() - w.last_sync >= SYNC_US && !do_sync(&w)) {
-                finish(&w, REASON_WRITE);
+                finish(&w, REASON_WRITE, 0);
             }
             continue;
         }
@@ -357,7 +368,7 @@ static void writer_task(void *arg)
             break;
         case K_STOP:
             if (w.open) {
-                finish(&w, it.reason);
+                finish(&w, it.reason, it.stop_at);
             }
             atomic_store(&s_stop_queued, false);
             atomic_store(&s_done_ticket, it.ticket);
@@ -365,7 +376,7 @@ static void writer_task(void *arg)
             break;
         }
         if (w.open && w.dirty && esp_timer_get_time() - w.last_sync >= SYNC_US && !do_sync(&w)) {
-            finish(&w, REASON_WRITE);
+            finish(&w, REASON_WRITE, 0);
         }
     }
 }
@@ -507,6 +518,8 @@ static esp_err_t start_locked(const char *name)
         slr_files_lock();
         if (slr_files_user_busy(SLR_USER_REC) || slr_files_user_busy(SLR_USER_PLAY)) {
             err = ESP_ERR_INVALID_STATE;
+        } else if (sd_replace_pending(SD_MOUNT_POINT)) {
+            err = ESP_ERR_NOT_ALLOWED; /* the name may be the one the replace must give back */
         } else if (slr_files_busy(path) || stat(path, &st) == 0) {
             err = ESP_ERR_NOT_FINISHED;
         } else if ((fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0)) < 0) {
@@ -584,6 +597,7 @@ bool slr_rec_stop_reason(const char *reason)
     configASSERT(!slr_files_lock_held());
     xSemaphoreTake(s_ctl, portMAX_DELAY);
     atomic_store(&s_on, false);
+    const int64_t stop_at = esp_timer_get_time();
     slr_files_lock();
     bool busy = slr_files_user_busy(SLR_USER_REC);
     slr_files_unlock();
@@ -598,7 +612,7 @@ bool slr_rec_stop_reason(const char *reason)
         ticket = ++s_ticket;
         s_queued_ticket = ticket;
         atomic_store(&s_stop_queued, true);
-        work_t it = { .kind = K_STOP, .ticket = ticket };
+        work_t it = { .kind = K_STOP, .ticket = ticket, .stop_at = stop_at };
         strlcpy(it.reason, reason != NULL ? reason : REASON_STOPPED, sizeof(it.reason));
         if (xQueueSend(s_work, &it, pdMS_TO_TICKS(1000)) != pdTRUE) {
             atomic_store(&s_stop_queued, false);

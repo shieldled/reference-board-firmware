@@ -39,8 +39,8 @@ to 5 minutes. The same throttle applies to the current-password check in
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
 | `POST /api/factory-reset` | ✓ | Answers, then unmounts the SD card, erases NVS and restarts in setup mode |
-| `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)); `bytes` counts bytes appended, which runs ahead of the file until the next sync |
-| `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `busy: recording or playback in progress`), 500 (`cannot create the file`, `recording did not stop in time`), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
+| `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)); `frames` and `bytes` count what was appended, which runs ahead of the file until the next sync; once the recording has ended they are what the file got (after a `write error`, what was written before it) |
+| `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `busy: recording or playback in progress`), 500 (`cannot create the file`, `recording did not stop in time`, `interrupted upload not recovered`: see the `~upload.jnl` paragraph below), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
 | `GET /api/playback` | ✓ | `{"on","file","loop","frames","loops","reason","autoplay"}`: the state of the playback of a `.slr` file; `reason` says why it ended or why the last start failed |
 | `PUT /api/playback` | ✓ | Any subset of `{"on": bool, "name": "<name>.slr", "loop": bool (default true), "autoplay": "<name>.slr" or ""}`. `on: true` needs `name`, plays it with its recorded timing, turns demo mode off and the LED output on; another file replaces the one playing. `autoplay` is the start-up recording (played at boot unless demo mode is on, and by a 1–5 s button press). `{"on": false}` stops. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr, loop: boolean, autoplay: <name>.slr or ""`, `name: <name>.slr`, `bad file name`, `bad autoplay name`, `not a playable .slr file`), 404 (`no such file`), 409 (`recording in progress`, `recording is for <strips> x <leds> <RGB\|RGBW>, the strips are ...`), 500 (`saving failed`, `player not responding`), 503 (`no SD card`, `playback unavailable`, `not enough memory to play`) |
 | `GET /api/sd` | ✓ | `{"files":[{"name","dir","size"}],"total","free"}` |
@@ -59,9 +59,13 @@ completes), and an upload fails and leaves the old file.
 A replace is journalled in the hidden `~upload.jnl`: after a power cut during
 it, the next start leaves either the old or the new file under its name. If
 that cannot be finished, the log says `interrupted upload NOT recovered`,
-and uploads and `DELETE` answer 500 `interrupted upload not recovered` until
+and uploads, `DELETE` and starting a recording answer 500 `interrupted upload not recovered` until
 the card has been checked on a PC (`chkdsk` or `fsck.vfat`) and its `~upload.*` files
 deleted (a delete could free space a hidden copy still uses).
+An upload that answered 500 `rename failed` may leave its replace unsettled;
+until the next upload or `DELETE` (or a restart) finishes it, starting a
+recording answers 500 `interrupted upload not recovered`: the recording could
+take the name the old file must get back.
 A `~upload.old` folder (only a PC can create one) makes every replace of an
 existing file answer 500 `rename failed` until it is removed.
 

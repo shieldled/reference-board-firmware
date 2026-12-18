@@ -3,6 +3,7 @@
 /* Host harness for main/sd_replace.c, driven by tools/test_sd_replace.py.
  *   sd_replace_check commit <dir> <name>
  *   sd_replace_check recover <dir>
+ *   sd_replace_check pending <dir>   (prints PENDING or SETTLED)
  * Prints the result name. Linked with --wrap=rename,--wrap=remove,--wrap=fclose:
  * rename refuses an existing destination, as FatFs does; with CRASH_AT=k the
  * k-th rename, remove or fclose is not done and the process ends at once
@@ -91,12 +92,16 @@ int main(int argc, char **argv)
         s_half_at = atol(c);
     }
     sd_replace_result_t r;
+    if (argc == 3 && strcmp(argv[1], "pending") == 0) {
+        printf("%s\n", sd_replace_pending(argv[2]) ? "PENDING" : "SETTLED");
+        return 0;
+    }
     if (argc == 4 && strcmp(argv[1], "commit") == 0) {
         r = sd_replace_commit(argv[2], argv[3]);
     } else if (argc == 3 && strcmp(argv[1], "recover") == 0) {
         r = sd_replace_recover(argv[2]);
     } else {
-        fprintf(stderr, "usage: sd_replace_check commit <dir> <name> | recover <dir>\n");
+        fprintf(stderr, "usage: sd_replace_check commit <dir> <name> | recover <dir> | pending <dir>\n");
         return 2;
     }
     printf("%s ops=%ld faulted=%ld\n", names[r], s_ops, s_faulted);
