@@ -5,7 +5,6 @@
  */
 
 #include <sys/param.h>
-#include <inttypes.h>
 
 #include "esp_log.h"
 #include "esp_system.h"
@@ -22,9 +21,7 @@
 #define DNS_PORT (53)
 #define DNS_MAX_LEN (256)
 
-
 static const char *TAG = "dns_server";
-
 
 // DNS server handle
 struct dns_server_handle {
@@ -33,7 +30,6 @@ struct dns_server_handle {
     int num_of_entries;
     dns_entry_pair_t entry[];
 };
-
 
 /* dns_reply_lookup_t over the configured rules: the first entry named "*" or name */
 static uint32_t rule_lookup(const char *name, void *ctx)
