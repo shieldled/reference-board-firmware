@@ -6,6 +6,7 @@
 The C side is built with tools/slr_check.c under ASan/UBSan; both readers must agree on
 every file. usage: make host-test
 """
+import hashlib
 import json
 import os
 import shutil
@@ -16,6 +17,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
@@ -365,6 +367,69 @@ class SlrTest(unittest.TestCase):
         self.assertEqual(set(info), {"strips", "rgbw", "leds", "created_us", "frames", "skipped",
                                      "duration_s", "end", "bad_offset", "err"})
         self.assertEqual((info["frames"], info["end"]), (2, "complete"))
+
+    def test_extract_writes_frames(self):
+        src = self.path("ex_src.slr")
+        frames = [(0, bytes(range(32))), (40000, bytes(range(100, 132)))]
+        slr.write_file(src, 4, False, 2, frames, file_id=FID)
+        want = frames[0][1] + frames[1][1]
+        out = self.path("ex_new.raw")
+        r = self.slr_py("extract", src, out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(out, "rb") as f:
+            self.assertEqual(f.read(), want)
+        other = self.put("ex_other.raw", b"x" * 500)
+        r = self.slr_py("extract", src, other)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(other, "rb") as f:
+            self.assertEqual(f.read(), want)
+
+    def test_extract_onto_itself(self):
+        hard = self.path("self_hard.slr")
+        soft = self.path("self_soft.slr")
+        for name, make_out in (("same path", lambda p: p),
+                               ("other spelling", lambda p: os.path.join(self.dir, ".", "self_src.slr")),
+                               ("hard link", lambda p: (os.link(p, hard), hard)[1]),
+                               ("symlink", lambda p: (os.symlink(p, soft), soft)[1])):
+            with self.subTest(name):
+                for q in (hard, soft):
+                    if os.path.lexists(q):
+                        os.remove(q)
+                src = self.put("self_src.slr", GOLDEN)
+                out = make_out(src)
+                r = self.slr_py("extract", src, out)
+                with open(src, "rb") as f:
+                    self.assertEqual(f.read(), GOLDEN)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                self.assertIn("input file", r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
+
+    def test_synth_golden(self):
+        p = self.path("synth_golden.slr")
+        with mock.patch.object(slr.secrets, "randbits", return_value=FID):
+            rc = slr.main(["synth", p, "--strips", "3", "--leds", "50", "--rgbw", "--frames", "40",
+                           "--fps", "29.97"])
+        self.assertEqual(rc, 0)
+        with open(p, "rb") as f:
+            data = f.read()
+        self.assertEqual(len(data), 25180)
+        self.assertEqual(hashlib.sha256(data).hexdigest(),
+                         "ec19c566b3fc69a1444876f9142d555b7f72b5e9799deaa829c57001bb639f2f")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "ru_maxrss is in KiB on Linux only")
+    def test_synth_streams(self):
+        def peak_kib(frames):
+            code = ("import resource, sys; sys.path.insert(0, 'tools'); import slr; "
+                    f"slr.main(['synth', {self.path('synth_mem.slr')!r}, '--strips', '1', '--leds', '1', "
+                    f"'--frames', '{frames}', '--fps', '1000']); "
+                    "print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)")
+            r = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return int(r.stdout)
+        base = peak_kib(1)
+        big = peak_kib(200000)
+        self.assertEqual(os.path.getsize(self.path("synth_mem.slr")), 32 + 200000 * 32 + 28)
+        self.assertLess(big - base, 8 * 1024, (base, big))
 
 
 if __name__ == "__main__":
