@@ -69,7 +69,7 @@ static esp_lcd_panel_io_handle_t s_io;
  * Transfers complete in order, so the buffers are used round robin. */
 static SemaphoreHandle_t s_dma_free;
 static uint8_t *s_bufs[NBUF];
-static uint32_t s_buf_layout[NBUF];    /* nbits each buffer's template is for */
+static uint32_t s_buf_layout[NBUF];    /* send_bits each buffer's template is for */
 static uint8_t *s_dma;                 /* the buffer being encoded */
 static TaskHandle_t s_task;
 
@@ -362,11 +362,11 @@ esp_err_t leds_start(uint16_t leds, bool rgbw, uint8_t brightness, bool demo, ef
 
 void leds_get_state(leds_state_t *out)
 {
-    out->leds = s_leds;
-    out->rgbw = s_rgbw;
     out->brightness = s_brightness;
     out->output_enabled = s_output;
     xSemaphoreTake(s_fb_lock, portMAX_DELAY);
+    out->leds = s_leds;
+    out->rgbw = s_rgbw;
     out->demo = s_demo;
     out->playback = s_playback;
     xSemaphoreGive(s_fb_lock);
@@ -514,4 +514,12 @@ leds_pb_t leds_publish_playback(const uint8_t *pixels, int num_pixels, uint16_t 
         wake();
     }
     return r;
+}
+
+void leds_get_geometry(uint16_t *leds, bool *rgbw)
+{
+    xSemaphoreTake(s_fb_lock, portMAX_DELAY);
+    *leds = s_leds;
+    *rgbw = s_rgbw;
+    xSemaphoreGive(s_fb_lock);
 }

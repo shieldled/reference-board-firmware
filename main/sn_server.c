@@ -119,9 +119,12 @@ static uint64_t read_count(const uint64_t *c)
 static void op_get_geometry(void *ctx, shieldnet_device_geometry_t *out)
 {
     (void)ctx;
+    uint16_t leds;
+    bool rgbw;
+    leds_get_geometry(&leds, &rgbw); /* one layout's count and type, never a mix */
     out->num_strips = BOARD_STRIP_COUNT;
-    out->leds_per_strip = leds_get_count();
-    out->led_bpp = leds_get_rgbw() ? 4 : 3; /* frames still arrive at 4 bytes a pixel */
+    out->leds_per_strip = leds;
+    out->led_bpp = rgbw ? 4 : 3; /* frames still arrive at 4 bytes a pixel */
     out->max_payload = ENVELOPE;
 }
 

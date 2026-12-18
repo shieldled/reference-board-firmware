@@ -43,6 +43,9 @@ esp_err_t leds_start(uint16_t leds, bool rgbw, uint8_t brightness, bool demo, ef
 void leds_get_state(leds_state_t *out);
 uint16_t leds_get_count(void);
 bool leds_get_rgbw(void);
+/* The LED count and type together, read under the frame buffer lock: never one
+ * layout's count with another's type. For a reader that needs both. */
+void leds_get_geometry(uint16_t *leds, bool *rgbw);
 uint8_t leds_get_brightness(void);
 bool leds_get_output_enabled(void);
 bool leds_get_demo(void);
