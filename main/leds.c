@@ -234,7 +234,8 @@ static void render_task(void *arg)
         xSemaphoreTake(s_dma_free, portMAX_DELAY);
         s_dma = s_bufs[next_buf];
         const size_t nbits = (size_t)leds * (rgbw ? 32 : 24);
-        const size_t send_bits = leds_tail_send_bits(&tail, nbits);
+        const bool reach = output || oe; /* OE enabled for this frame: it reaches the strips */
+        const size_t send_bits = leds_tail_send_bits(&tail, nbits, reach);
         if (leds_tail_retemplate(s_buf_layout[next_buf], send_bits, nbits)) {
             write_template(send_bits);
             s_buf_layout[next_buf] = (uint32_t)send_bits;

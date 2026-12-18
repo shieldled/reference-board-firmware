@@ -211,6 +211,9 @@ then B7…B0 at 65…93. LED 1 starts at byte 96.
   out at that length, with black past its end, until three such frames have
   been sent with the output on; each such buffer is re-templated for it, so
   no older frame's bits survive in the tail (`main/leds_tail.h`).
+  While OE is released (output off, after its black frame) frames go out at
+  their own length instead: the strips see none of them, and each buffer
+  keeps one template rather than being cleared for every frame.
 
 | Configuration | Bits per output | Bit stream | Transfer `len` | Time on the wire |
 |---|---|---|---|---|

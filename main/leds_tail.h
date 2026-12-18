@@ -34,11 +34,13 @@ static inline leds_tail_t leds_tail_boot(size_t max_bits)
     return (leds_tail_t){ .lit_bits = max_bits, .nbits = max_bits, .pads = 0 };
 }
 
-/* Bits to send for a frame of nbits: never fewer than lit_bits, the bits
- * past nbits black. */
-static inline size_t leds_tail_send_bits(const leds_tail_t *t, size_t nbits)
+/* Bits to send for a frame of nbits; reach: OE is enabled while it goes out.
+ * Never fewer than lit_bits, the bits past nbits black. A frame sent with OE
+ * released reaches no LED: it goes out at nbits, so the buffers keep one
+ * template instead of being cleared for every frame. */
+static inline size_t leds_tail_send_bits(const leds_tail_t *t, size_t nbits, bool reach)
 {
-    return t->lit_bits > nbits ? t->lit_bits : nbits;
+    return reach && t->lit_bits > nbits ? t->lit_bits : nbits;
 }
 
 /* True when a DMA buffer whose template is for layout bits must be cleared

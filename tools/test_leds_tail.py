@@ -42,7 +42,7 @@ class LedsTailTest(unittest.TestCase):
     def test_cases(self):
         r = self.run_c("cases")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertEqual(r.stdout.count(": ok\n"), 8, r.stdout)
+        self.assertEqual(r.stdout.count(": ok\n"), 9, r.stdout)
         self.assertEqual(r.stdout.splitlines()[-1], "ok", r.stdout)
 
     def test_sweep(self):
@@ -61,7 +61,9 @@ WIRING = [
     ("for(;;){", "the tail state lives across frames: set once, before the loop"),
     ("s_dma=s_bufs[next_buf];", "the buffer about to be filled; s_buf_layout[next_buf] must describe this buffer"),
     ("nbits=(size_t)leds*(rgbw?32:24);", "nbits is the frame's own length in bits"),
-    ("send_bits=leds_tail_send_bits(&tail,nbits);", "the length to send comes from the tail state"),
+    ("reach=output||oe;", "a frame reaches the strips when OE is enabled for it: output on, or the black frame before OE is released"),
+    ("send_bits=leds_tail_send_bits(&tail,nbits,reach);",
+     "the length to send comes from the tail state; padded only when the frame reaches the strips"),
     ("if(leds_tail_retemplate(s_buf_layout[next_buf],send_bits,nbits)){",
      "a padded frame must not reuse a buffer that may hold an older frame past nbits"),
     ("write_template(send_bits);", "the template covers every bit sent"),
