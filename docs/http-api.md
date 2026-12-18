@@ -62,6 +62,8 @@ that cannot be finished, the log says `interrupted upload NOT recovered`,
 and uploads and `DELETE` answer 500 `interrupted upload not recovered` until
 the card has been checked on a PC (`chkdsk` or `fsck.vfat`) and its `~upload.*` files
 deleted (a delete could free space a hidden copy still uses).
+A `~upload.old` folder (only a PC can create one) makes every replace of an
+existing file answer 500 `rename failed` until it is removed.
 
 ```sh
 T=$(curl -s -X POST http://shieldled-xxxxxxxxxxxx.local/api/login \

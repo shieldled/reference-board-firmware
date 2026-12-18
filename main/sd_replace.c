@@ -107,18 +107,14 @@ sd_replace_result_t sd_replace_commit(const char *dir, const char *name)
         remove(tmp);
         return SD_REPLACE_FAILED;
     }
+    /* A failed rename may still have taken effect (FatFs edits the directory
+     * in RAM, then syncs): remove and roll back nothing, leave the journal and
+     * both temporary names, and let sd_replace_recover settle which state this is. */
     if (had && rename(t, old) != 0) {
-        remove(tmp);
-        remove(jnl);
-        return SD_REPLACE_FAILED;
+        return SD_REPLACE_STUCK;
     }
     if (rename(tmp, t) != 0) {
-        if (had && rename(old, t) != 0) {
-            return SD_REPLACE_STUCK; /* the old file is only SD_REPLACE_OLD: recover puts it back */
-        }
-        remove(tmp);
-        remove(jnl);
-        return SD_REPLACE_FAILED;
+        return SD_REPLACE_STUCK;
     }
     remove(old);
     remove(jnl);
@@ -155,6 +151,8 @@ sd_replace_result_t sd_replace_recover(const char *dir)
     if (ht && hm && (ho || mode == 'N')) {
         return SD_REPLACE_STUCK;
     }
+    /* The old file goes back before ~upload.tmp is removed: a cut inside that
+     * rename then leaves two names and a third, not two names and no third. */
     if (!ht && ho) {
         if (rename(old, t) != 0) { /* the new file never took the name: the old one goes back */
             return SD_REPLACE_STUCK;

@@ -58,13 +58,17 @@ class SdReplaceTest(unittest.TestCase):
                     f.write(data)
         return d
 
-    def run_h(self, *args, crash=None):
+    def run_h(self, *args, crash=None, lie=None):
         env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
         env.pop("CRASH_AT", None)
+        env.pop("SDR_LIE_AT", None)
         if crash is not None:
             env["CRASH_AT"] = str(crash)
+        if lie is not None:
+            env["SDR_LIE_AT"] = str(lie)
         r = subprocess.run([self.exe, *args], cwd=ROOT, capture_output=True, text=True, env=env)
         out = r.stdout.split()
+        self.last_out = out
         return r.returncode, (out[0] if out else ""), r.stderr
 
     def read(self, d, name):
@@ -219,6 +223,43 @@ class SdReplaceTest(unittest.TestCase):
         rc, res, err = self.run_h("commit", d, "u.slr")
         self.assertEqual((rc, res), (0, "OK"), err)
         self.assertEqual(self.read(d, "u.slr"), NEW)
+
+
+    def test_failed_rename_that_took_effect(self):
+        """rename() may report failure after FatFs applied it (error at its sync): nothing may be destroyed."""
+        for label, files, allowed in (("replace", {NAME: OLD, TMP: NEW}, (OLD, NEW)),
+                                      ("new file", {TMP: NEW}, (None, NEW))):
+            n = 1
+            while True:
+                d = self.card(files)
+                rc, res, err = self.run_h("commit", d, NAME, lie=n)
+                self.assertEqual(rc, 0, err)
+                if self.last_out[-1] == "lied=0":
+                    break
+                with self.subTest(label, lie_at=n):
+                    self.assertNotEqual(res, "OK")
+                    self.recover_from(d, allowed)
+                n += 1
+            self.assertGreaterEqual(n, 2)
+
+    def test_crash_new_file_with_old_folder_every_point(self):
+        files = {TMP: NEW, BAK: {"a.txt": b"a"}}
+        k = 1
+        while True:
+            d = self.card(files)
+            rc, res, err = self.run_h("commit", d, NAME, crash=k)
+            if rc == 0:
+                break
+            self.assertEqual(rc, 3, err)
+            with self.subTest(crash_at=k):
+                rc, res, err = self.run_h("recover", d)
+                self.assertEqual((rc, res in ("OK", "RECOVERED")), (0, True), err + res)
+                self.assertEqual(sorted(n for n in os.listdir(d) if n != NAME), [BAK])
+                self.assertEqual(os.listdir(os.path.join(d, BAK)), ["a.txt"])
+                if NAME in os.listdir(d):
+                    self.assertEqual(self.read(d, NAME), NEW)
+            k += 1
+        self.assertGreaterEqual(k, 4)
 
 
 if __name__ == "__main__":

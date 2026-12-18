@@ -16,10 +16,13 @@
 typedef enum {
     SD_REPLACE_OK,        /* commit: replaced. recover: nothing was interrupted */
     SD_REPLACE_RECOVERED, /* recover: finished an interrupted commit */
-    SD_REPLACE_FAILED,    /* commit: not replaced; the old file keeps its name; temporary file removed */
+    SD_REPLACE_FAILED,    /* commit: not replaced; the old file keeps its name; temporary file removed
+                           * (before any rename: no journal left) */
     SD_REPLACE_NOT_FILE,  /* commit: the name is a directory; nothing changed; temporary file removed */
-    SD_REPLACE_STUCK,     /* the journal stays: an operation failed (recover retries), or a cut
-                           * inside a FAT rename left two names on one file (check the card on a PC) */
+    SD_REPLACE_STUCK,     /* the journal stays: commit: a rename reported failure (it may have taken
+                           * effect; nothing is removed, recover settles it); recover: an operation
+                           * failed (retried), or a cut inside a FAT rename left two names on one
+                           * file (check the card on a PC) */
 } sd_replace_result_t;
 
 /* dir/SD_REPLACE_TMP becomes dir/name (1-64 of [A-Za-z0-9._-], no leading dot). */
