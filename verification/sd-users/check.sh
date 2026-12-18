@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SdUsers model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=146468b8fe7e213d7dd16f2d99f4ccc90df9107d
+SYNC=097d3d4805939c67bd8a4ccbde6f13ca0043da14
 D=verification/sd-users
 fail=0
 
@@ -11,14 +11,14 @@ while read -r f h; do
 done <<LIST
 main/sd_card.c 3474fc924152b0c5ff36b1ebfb2313aa441e5538
 main/sd_card.h a5af614bb528eaf5620165395adb6ce883308723
-main/http_api.c 0a8c2ad01abae66fb75e75493e397466584499e2
+main/http_api.c bf7213341a1543b6be13a1f6fde3b7b312974161
 main/slr_play.c fc3e0d0e6acbf3134a09a6098929966d1f6fd8ef
-main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
-main/http_util.c ee547d5cfe85f961ed8d5a19e6967dc8f831fd10
+main/button.c 8c8ccc622b64007d66a5f87e0a3d46a62aa95500
+main/http_util.c ac7eec8276fa2a0d4ca129cf0c3f3b06d7d6d297
 LIST
 
 # 2. no other tracked file mentions the guarded state
-for id in s_users sd_card_acquire sd_card_release SD_USERS_WAIT_MS; do
+for id in s_users sd_card_acquire sd_card_release SD_USERS_WAIT_MS sd_card_unmount http_restart_now http_schedule_; do
   now=$(git grep --no-color -l -F -e "$id" -- . ':(exclude)verification/' ':(exclude).claude/skills/verify-sd-users' | sort | tr '\n' ' ')
   old=$(git grep --no-color -l -F -e "$id" "$SYNC" -- . ':(exclude)verification/' ':(exclude).claude/skills/verify-sd-users' | sed "s/^$SYNC://" | sort | tr '\n' ' ')
   [ "$now" = "$old" ] || { echo "$id: files changed since $SYNC"; fail=1; }

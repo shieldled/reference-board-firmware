@@ -3,7 +3,7 @@
 \* Promise: the VFS is never freed while an sd_card_acquire() that returned true is unreleased.
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Acts,   \* actors: "H" (HTTP task), "B" (button task), "T" (esp_timer task)
+CONSTANTS Acts,   \* actors: "H" (HTTP task), "B" (button task), "T" (reboot task)
           Users,  \* actors that acquire: H, B
           Unm,    \* actors that unmount: B, T
           Max,    \* rounds per actor

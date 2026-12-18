@@ -26,7 +26,7 @@ Intent: plan 002 "Design" and the header comments of `main/slr_rec.h`.
 | P3t | exit 12, `Invariant Inv3t is violated` (a timed-out stop leaves the file open; expected by design, not a bug) | seconds |
 | P5 | exit 0 (button task only, player may run) | about 1 min |
 | P6 | exit 0 (`Inv6`, no unmounter, player may run) | seconds |
-| P5b | exit 0 (button and esp_timer tasks; run by hand) | about 5 min |
+| P5b | exit 0 (button and reboot tasks; run by hand) | about 5 min |
 
 P5b is not in check.sh because it takes about 4 minutes. Inv2 to Inv4 (P1 to P4) are checked only with no unmounter (`Unm = {}`) and no player (`Pl = FALSE`, to keep their state space); only P5, P5b and P6 let the player run, and only P5 and P5b include unmounters.
 
