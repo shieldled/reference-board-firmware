@@ -100,7 +100,7 @@ HtS3 \* atomic_load(&s_stop_queued) -> ESP_ERR_INVALID_STATE (s_on is not tested
        /\ IF ~stopQ THEN (pc' = [pc EXCEPT !["Ht"] = "s4"] /\ UNCHANGED ctl)
           ELSE (pc' = [pc EXCEPT !["Ht"] = "idle"] /\ ctl' = "none")
        /\ UNCHANGED <<sFree, q, pushHeld, wHold, slotGen, pushGen, on, gen, stopQ, qTicket, ticket, doneT, sem, busy, fdOpen, wOpen, curGen, written, sd, myT, wItemT, wRet, fgen, pbusy, pp>>
-HtS4 \* under slr_files_lock: user_busy(REC) || user_busy(PLAY) check, open(O_EXCL), set_busy (main/slr_rec.c:519)
+HtS4 \* under slr_files_lock: user_busy(REC) || user_busy(PLAY) check, open(O_EXCL), set_busy (main/slr_rec.c:519). The refusals between that check and the open (an upload journal pending, sd_replace_pending main/slr_rec.c:521; the file exists or is in use) are not modelled: like HtS2's refusal, they only end the start
     == /\ pc["Ht"] = "s4"
        /\ IF ~busy /\ ~pbusy THEN (busy' = TRUE /\ fdOpen' = TRUE /\ pc' = [pc EXCEPT !["Ht"] = "s5"] /\ UNCHANGED ctl)
           ELSE (pc' = [pc EXCEPT !["Ht"] = "idle"] /\ ctl' = "none" /\ UNCHANGED <<busy, fdOpen, fgen, pbusy, pp>>)

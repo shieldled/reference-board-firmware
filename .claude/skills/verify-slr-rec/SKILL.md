@@ -57,7 +57,7 @@ File contents, timing (5 s, 1 s sync), PAD and END records (END's time and the c
 
 ## Coverage
 
-`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `4e4a86bf38f6405eed5bd3b5645e9c07efa991ab`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
+`main/slr_rec.c`, `main/slr_rec.h`, `main/sd_card.c`, `main/slr_files.c`, `main/slr_files.h`. Sync commit `1d13af6520d053276d1699ddd2d8300a58f5ab61`. `check.sh` also fails when the set of files that mention `slr_files_set_busy` changes (`main/slr_play.c` is in that set at the sync commit).
 
 ## Changing the promise on purpose
 
