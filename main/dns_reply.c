@@ -14,6 +14,8 @@
 #define DNS_FLAG_RD 0x0100
 #define DNS_FLAG_CD 0x0010
 #define QD_TYPE_A 0x0001
+#define QD_CLASS_IN 0x0001
+#define QD_CLASS_ANY 0x00FF
 #define ANS_TTL_SEC 300
 
 static uint16_t get16(const unsigned char *p)
@@ -100,8 +102,9 @@ int dns_reply_build(const char *req, size_t req_len, char *reply, size_t reply_m
         uint16_t qd_type = get16(qd);
         uint16_t qd_class = get16(qd + 2);
         q = qd + 4;
-        /* Only A is answered; AAAA and the rest get none, so clients fall back to A. */
-        if (qd_type != QD_TYPE_A) {
+        /* Only A is answered; AAAA and the rest get none, so clients fall back to A.
+         * Only class IN (or ANY) has an A record here: another class gets none. */
+        if (qd_type != QD_TYPE_A || (qd_class != QD_CLASS_IN && qd_class != QD_CLASS_ANY)) {
             continue;
         }
         uint32_t ip = lookup(name, ctx);
@@ -114,7 +117,7 @@ int dns_reply_build(const char *req, size_t req_len, char *reply, size_t reply_m
         unsigned char *a = out + reply_len;
         put16(a, (uint16_t)(0xC000 | (qname - in))); /* the name: a pointer to the question's */
         put16(a + 2, qd_type);
-        put16(a + 4, qd_class);
+        put16(a + 4, QD_CLASS_IN);
         put16(a + 6, 0);
         put16(a + 8, ANS_TTL_SEC);
         put16(a + 10, sizeof(ip));

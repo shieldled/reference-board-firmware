@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 AP = bytes([192, 168, 4, 1])  # dns_check answers every name but none.test with it
 OPT = b"\x00" + struct.pack(">HHIH", 41, 4096, 0, 0)  # EDNS0 OPT record, no options
 A, AAAA = 1, 28
+CH, ANY_CLASS = 3, 255  # QCLASS values; the query() helper always sends IN (1)
 
 
 def name(text):
@@ -142,6 +143,18 @@ class DnsReplyTest(unittest.TestCase):
         ns = b"\x00" + struct.pack(">HHIH", 2, 1, 0, 0)  # an NS record, after the question
         req = header(0x0100, 1, ns=1) + name("example.com") + struct.pack(">HH", A, 1) + ns
         self.assertEqual(self.run_c(req), (45, answered(req, 0x8100, 29, [12]), ["example.com"]))
+
+    def test_class_any(self):
+        req = header(0x0100, 1) + name("example.com") + struct.pack(">HH", A, ANY_CLASS)
+        self.assertEqual(self.run_c(req), (45, answered(req, 0x8100, 29, [12]), ["example.com"]))
+
+    def test_class_chaos(self):
+        req = header(0x0100, 1) + name("example.com") + struct.pack(">HH", A, CH)
+        self.assertEqual(self.run_c(req), (29, answered(req, 0x8100, 29, []), []))
+
+    def test_class_chaos_then_in(self):
+        req = header(0x0100, 2) + name("example.com") + struct.pack(">HH", A, CH) + name("other.test") + struct.pack(">HH", A, 1)
+        self.assertEqual(self.run_c(req), (61, answered(req, 0x8100, 45, [29]), ["other.test"]))
 
     # ---- no reply ----
 
