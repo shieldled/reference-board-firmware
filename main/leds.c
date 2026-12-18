@@ -39,6 +39,7 @@
 #include "sdkconfig.h"
 
 #include "board.h"
+#include "leds_tail.h"
 
 static const char *TAG = "leds";
 
@@ -188,6 +189,7 @@ static void render_task(void *arg)
     int next_buf = 0;
     bool oe = false;
     uint32_t early_seen = 0;
+    leds_tail_t tail = leds_tail_boot(BITS_MAX); /* after a restart the strips may show any length */
     TickType_t next = xTaskGetTickCount();
 
     for (;;) {
@@ -232,9 +234,10 @@ static void render_task(void *arg)
         xSemaphoreTake(s_dma_free, portMAX_DELAY);
         s_dma = s_bufs[next_buf];
         const size_t nbits = (size_t)leds * (rgbw ? 32 : 24);
-        if (s_buf_layout[next_buf] != nbits) {
-            write_template(nbits);
-            s_buf_layout[next_buf] = (uint32_t)nbits;
+        const size_t send_bits = leds_tail_send_bits(&tail, nbits);
+        if (leds_tail_retemplate(s_buf_layout[next_buf], send_bits, nbits)) {
+            write_template(send_bits);
+            s_buf_layout[next_buf] = (uint32_t)send_bits;
         }
         /* Disabled output: send black, then release OE. The LEDs latch, so
          * releasing OE alone would leave them lit. */
@@ -243,12 +246,14 @@ static void render_task(void *arg)
             oe = true;
         }
         encode(leds, rgbw, s_brightness, !output);
-        size_t len = ALIGN_UP(nbits * SLOTS_PER_BIT + RESET_BYTES);
+        size_t len = ALIGN_UP(send_bits * SLOTS_PER_BIT + RESET_BYTES);
         const uint32_t slot = s_tx_head % TX_RING;
         s_tx_queued[slot] = esp_timer_get_time();
         s_tx_min_us[slot] = (uint32_t)(((uint64_t)len * 1000000u / PCLK_HZ) * 9 / 10);
         s_tx_head++;
-        if (esp_lcd_panel_io_tx_color(s_io, -1, s_dma, len) != ESP_OK) {
+        const bool sent = esp_lcd_panel_io_tx_color(s_io, -1, s_dma, len) == ESP_OK;
+        leds_tail_after(&tail, nbits, sent && oe); /* with OE released the strips see nothing */
+        if (!sent) {
             s_tx_head--;
             s_refresh_errors++;
             xSemaphoreGive(s_dma_free);

@@ -6,7 +6,7 @@
 #                                files keep your ownership)
 #   make flash PORT=/dev/ttyACM0
 #   make monitor PORT=/dev/ttyACM0
-#   make host-test               .slr codec, tool and SD upload tests (host cc + python3)
+#   make host-test               .slr codec, tool, SD upload and LED tail tests (host cc + python3)
 
 SHELL := /bin/bash
 

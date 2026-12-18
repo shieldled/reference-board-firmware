@@ -26,6 +26,7 @@ main/net.c          SoftAP (+DHCP captive URI) and station with reconnect
 main/portal.c       provisioning HTTP + captive DNS (dns_server.c, Espressif example)
 main/sn_server.c    ShieldNet device: rx/agent tasks, ops table, mDNS
 main/leds.c         4 outputs over LCD_CAM + GDMA: render task, frame buffer, OE
+main/leds_tail.h    frame length rules: black out LEDs past a shorter layout (host-tested)
 main/effects.c      demo effects
 main/http_api.c     station HTTP API; auth.c sessions; http_util.c helpers
 main/button.c, status_led.c, sd_card.c, oled.c
