@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=50ae2b0ed78d24a3fe1eb2bd0c0eb56b414f45c5
+SYNC=565ee23a393a7c14e714120718e83c61f65df094
 D=verification/slr-play
 fail=0
 
@@ -21,7 +21,7 @@ main/slr_files.c 8f96af7aa200cc701c655f49f3c66a455d687ab1
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
 main/http_api.c b58fec9f96e6d23d62bccef0ee4b46ab57914f5b
 main/button.c 12ba4148a295ef689836343ecd8d146ad60bd67e
-main/sd_replace.c 03c71549f537b5ea316fb61e4714e93c3d5107bc
+main/sd_replace.c ce1ceff9a028fe0aac6629b07f13d86e0227cc87
 LIST
 
 # 2. no other tracked file mentions the guarded state
