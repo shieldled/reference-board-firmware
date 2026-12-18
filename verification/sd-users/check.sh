@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SdUsers model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=097d3d4805939c67bd8a4ccbde6f13ca0043da14
+SYNC=e9c63f03c9a78d99b4d47e449b50217ce94ed465
 D=verification/sd-users
 fail=0
 
