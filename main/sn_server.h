@@ -20,6 +20,7 @@ typedef struct {
     bool     listening;     /* socket bound */
     bool     failed;        /* device not initialised: not retried until a restart */
     int      bind_errno;    /* errno of the last failed socket or bind, 0 once bound */
+    bool     mdns;          /* the _sled_s3 record is published (never retried if refused) */
     bool     client;        /* a session is being served */
     uint32_t sessions;      /* sessions served since boot */
     uint64_t frames;        /* PIXEL_FRAMEs accepted */

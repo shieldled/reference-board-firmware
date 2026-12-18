@@ -26,7 +26,7 @@ main/net.c          SoftAP (+DHCP captive URI) and station with reconnect
 main/portal.c       provisioning HTTP + captive DNS
 main/dns_server.c   captive DNS socket task (from the Espressif captive_portal example)
 main/dns_reply.c    captive DNS reply builder (BlackShield rewrite, Apache-2.0, host-tested)
-main/sn_server.c    ShieldNet device: rx/agent tasks, ops table, mDNS
+main/sn_server.c    ShieldNet device: rx/agent tasks, ops table, mDNS (start-up host-tested)
 main/leds.c         4 outputs over LCD_CAM + GDMA: render task, frame buffer, OE
 main/leds_tail.h    frame length rules: black out LEDs past a shorter layout (host-tested)
 main/effects.c      demo effects
@@ -46,9 +46,10 @@ tools/frame_sizes.py  oversized, malformed and truncated pixel frames against a 
 tools/slr.py        .slr reference reader/writer: info, verify, extract, synth
 tools/test_*.py     host tests (make host-test): test_slr.py, test_sd_replace.py,
                     test_slr_rec.py, test_leds_tail.py, test_dns.py,
-                    test_auth_throttle.py, test_host_check.py, test_boot_path.py
+                    test_auth_throttle.py, test_host_check.py, test_boot_path.py,
+                    test_sn_server.py
 tools/*_check.c     their C harnesses, built with ASan/UBSan: slr_check.c,
                     sd_replace_check.c, slr_rec_check.c, leds_tail_check.c,
                     dns_check.c,
-                    auth_throttle_check.c, host_check_check.c
+                    auth_throttle_check.c, host_check_check.c, sn_server_check.c
 ```

@@ -144,6 +144,7 @@ static esp_err_t h_status(httpd_req_t *req)
     cJSON_AddBoolToObject(n, "listening", sn.listening);
     cJSON_AddBoolToObject(n, "failed", sn.failed);
     cJSON_AddNumberToObject(n, "bind_errno", sn.bind_errno);
+    cJSON_AddBoolToObject(n, "mdns", sn.mdns);
     cJSON_AddBoolToObject(n, "client", sn.client);
     cJSON_AddNumberToObject(n, "sessions", sn.sessions);
     cJSON_AddNumberToObject(n, "frames", (double)sn.frames);
