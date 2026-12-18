@@ -97,6 +97,7 @@ nothing new to show, they go out a second apart.
 | Short flash every 2 s | Online, no ShieldNet controller connected |
 | On, with a short blink off every 2 s | A controller is connected |
 | Fast flicker | Button held for 5 s: release to factory reset |
+| Off | Wi-Fi did not start: the board runs without a network and the serial log says why; the button still works. Also off for a moment at power-on |
 
 ## OLED display
 
@@ -107,7 +108,7 @@ second.
 | Mode | Lines shown |
 |---|---|
 | Setup | `SETUP MODE`, the setup network name and password, the setup page address |
-| Normal | Label; Wi-Fi state and network; IP address and ShieldNet port; controller (frames per second, or `none`); outputs × LEDs, type and brightness; demo effect or `off`, or `Play: on`; `Output disabled` when a controller switched the outputs off |
+| Normal | Label; Wi-Fi state (`Online`, `Connecting` or `Wi-Fi off`) and network; IP address and ShieldNet port; controller (frames per second, or `none`); outputs × LEDs, type and brightness; demo effect or `off`, or `Play: on`; `Output disabled` when a controller switched the outputs off |
 
 ## SD card
 

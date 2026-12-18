@@ -43,5 +43,8 @@ stored network until it gets an address, so a venue's network can be stored
 at the bench. If the SSID or password is wrong, the board cannot be reached:
 hold the button for 5 s or more, until the status LED flickers fast, then
 release it (factory reset), and set the board up again. If the board cannot
-start Wi-Fi at all, it stays up without a network (the serial log says why),
-so the button still works.
+start Wi-Fi at all, it stays up without a network and the status LED stays
+off (the serial log says why), so the button still works. If the HTTP API
+cannot start, the board still joins the network and a ShieldNet controller
+can still drive it, but the control page and the API do not answer; the
+serial log says why. Remove power and restore it to try again.

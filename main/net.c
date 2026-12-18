@@ -237,35 +237,45 @@ static void on_sta_event(void *arg, esp_event_base_t base, int32_t id, void *dat
 
 esp_err_t net_start_sta(net_ip_cb_t cb)
 {
+    esp_err_t ret = ESP_OK;
     char pass[CFG_WIFI_PASS_MAX + 1];
-    ESP_RETURN_ON_ERROR(config_get_wifi(s_ssid, pass), TAG, "no credentials");
+    wifi_config_t sta = {0}; /* holds a copy of the password once filled in */
+    ESP_GOTO_ON_ERROR(config_get_wifi(s_ssid, pass), wipe, TAG, "no credentials");
     s_ip_cb = cb;
-    ESP_RETURN_ON_ERROR(common_init(), TAG, "init");
+    ESP_GOTO_ON_ERROR(common_init(), wipe, TAG, "init");
     s_sta = esp_netif_create_default_wifi_sta();
-    ESP_RETURN_ON_FALSE(s_sta != NULL, ESP_FAIL, TAG, "netif");
+    ESP_GOTO_ON_FALSE(s_sta != NULL, ESP_FAIL, wipe, TAG, "netif");
     esp_netif_set_hostname(s_sta, net_hostname());
-    ESP_RETURN_ON_ERROR(wifi_init(), TAG, "wifi");
+    ESP_GOTO_ON_ERROR(wifi_init(), wipe, TAG, "wifi");
     s_retry = xTimerCreate("wifi_retry", pdMS_TO_TICKS(RETRY_MIN_MS), pdFALSE, NULL, retry_cb);
-    ESP_RETURN_ON_FALSE(s_retry != NULL, ESP_ERR_NO_MEM, TAG, "timer");
-    ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_sta_event, NULL),
-                        TAG, "events");
-    ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, on_sta_event, NULL),
-                        TAG, "events");
+    ESP_GOTO_ON_FALSE(s_retry != NULL, ESP_ERR_NO_MEM, wipe, TAG, "timer");
+    ESP_GOTO_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_sta_event, NULL),
+                      wipe, TAG, "events");
+    ESP_GOTO_ON_ERROR(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, on_sta_event, NULL),
+                      wipe, TAG, "events");
 
     /* The driver's fields need no terminator when full: a 32-byte SSID or a
      * 64-hex-digit WPA key fills them exactly. */
-    wifi_config_t sta = {0};
     memcpy(sta.sta.ssid, s_ssid, strnlen(s_ssid, sizeof(sta.sta.ssid)));
     memcpy(sta.sta.password, pass, strnlen(pass, sizeof(sta.sta.password)));
     sta.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     sta.sta.pmf_cfg.capable = true;
+    ESP_GOTO_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), wipe, TAG, "mode");
+    ESP_GOTO_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, &sta), wipe, TAG, "STA config");
+wipe:
+    /* Every way out of the lines above comes here: no copy of the password
+     * stays on the stack, whether or not Wi-Fi started. */
     sodium_memzero(pass, sizeof(pass));
-    ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "mode");
-    esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &sta);
     sodium_memzero(&sta, sizeof(sta));
-    ESP_RETURN_ON_ERROR(err, TAG, "STA config");
+    if (ret != ESP_OK) {
+        return ret;
+    }
     s_state = NET_STATE_CONNECTING;
-    ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start");
+    ret = esp_wifi_start();
+    if (ret != ESP_OK) {
+        s_state = NET_STATE_DOWN; /* not started: the status LED is off */
+    }
+    ESP_RETURN_ON_ERROR(ret, TAG, "start");
     /* Power save costs throughput and adds latency jitter to frames. */
     esp_wifi_set_ps(WIFI_PS_NONE);
     ESP_LOGI(TAG, "joining \"%s\" as %s", s_ssid, net_hostname());
