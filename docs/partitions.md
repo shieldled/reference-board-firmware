@@ -69,7 +69,7 @@ user files). It has two namespaces:
 | `wpass` | string | provisioning, `PUT /api/wifi`, end of a failed trial | Wi-Fi password |
 | `ssid_old` | string | `PUT /api/wifi` | The previous Wi-Fi network, kept while a change is on trial (its presence marks the trial); erased once the new network gives an address, or when the board goes back to it after 60 s |
 | `wpass_old` | string | `PUT /api/wifi` | The previous Wi-Fi password, same lifetime (written before `ssid_old`, erased after it) |
-| `ssid_bad` | string | end of a failed trial | The network of the last Wi-Fi change that got no address in 60 s (`wifi_reverted` in `GET /api/status`); erased by the next `PUT /api/wifi` |
+| `ssid_bad` | string | end of a failed trial | The network of the last Wi-Fi change that did not work (no address in 60 s, or refused by the Wi-Fi driver) (`wifi_reverted` in `GET /api/status`); erased by the next `PUT /api/wifi` |
 | `pwhash` | string | provisioning, `PUT /api/password` | Admin password, Argon2id (libsodium `crypto_pwhash_str`, t=3, m=64 KiB) |
 
 A missing or out-of-range setting falls back to its default: the Kconfig

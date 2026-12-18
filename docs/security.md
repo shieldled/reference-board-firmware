@@ -35,10 +35,12 @@ the others are configuration, tooling or testing.
 
 - [ ] **Flash encryption (release mode).** Without it, anyone holding a board
   can read `k_dev`, the Wi-Fi password (and the previous one while a Wi-Fi
-  change is on trial) and the admin password hash over USB with esptool. `k_dev` lets them impersonate the device, and the Argon2id
-  hash can be attacked offline. Enable `CONFIG_SECURE_FLASH_ENC_ENABLED` in
-  release mode. This burns eFuses and cannot be undone: try it on a few
-  boards first.
+  change is on trial) and the admin password hash over USB with esptool.
+  Earlier Wi-Fi passwords may also remain in flash after an NVS erase, until
+  that page is reused. `k_dev` lets them impersonate the device, and the
+  Argon2id hash can be attacked offline. Enable
+  `CONFIG_SECURE_FLASH_ENC_ENABLED` in release mode. This burns eFuses and
+  cannot be undone: try it on a few boards first.
 - [ ] **NVS encryption.** Turn on `CONFIG_NVS_ENCRYPTION` with the HMAC-based
   scheme (`CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC`), so NVS keys are derived
   from an eFuse key rather than stored in a keys partition.
@@ -88,8 +90,9 @@ the others are configuration, tooling or testing.
   device: any LAN host can keep the admin locked out. Throttle per source
   address, or accept the risk on trusted networks.
 - [ ] **Unauthenticated endpoints.** `/api/info` and `/api/status` show the
-  SSID (and that of a reverted Wi-Fi change), IP, device ID and counters to anyone on the LAN. Put them behind login
-  if that matters for your installations.
+  SSID (and that of a reverted Wi-Fi change), IP, device ID and counters to
+  anyone on the LAN. Put them behind login if that matters for your
+  installations.
 - [ ] **DNS rebinding (not implemented).** Check the `Host` header against the
   device's hostname and IP, so a malicious web page cannot reach the API
   through the user's browser.

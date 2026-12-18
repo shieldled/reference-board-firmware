@@ -318,7 +318,7 @@ async function refresh() {
       tile('Free RAM', Math.round(s.free_internal / 1024) + ' KiB',
            'min ' + Math.round(s.min_free_internal / 1024) + ' · PSRAM ' + Math.round(s.free_psram / 1048576) + ' MiB'));
     $('wifirev').textContent = s.wifi_reverted
-      ? 'The change to "' + s.wifi_reverted + '" got no address within 60 s; the device went back to this network.' : '';
+      ? 'The change to "' + s.wifi_reverted + '" did not work (no address within 60 s, or refused by the Wi-Fi driver); the device went back to this network.' : '';
     $('wifirev').classList.toggle('hidden', !s.wifi_reverted);
     if (!$('admin').classList.contains('hidden')) { showDemo(s.demo); refreshRec(); }
   } catch (e) { /* keep the last status */ }

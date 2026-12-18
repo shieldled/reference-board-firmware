@@ -33,6 +33,7 @@ static net_ip_cb_t s_ip_cb;
 static TimerHandle_t s_retry;
 static esp_timer_handle_t s_trial; /* only while the credentials are on trial */
 static atomic_bool s_trial_ip;     /* the trial got an address */
+static bool s_trial_decided;       /* the timeout chose to revert (esp_timer task only) */
 static uint32_t s_retry_ms = RETRY_MIN_MS;
 static char s_hostname[32];
 static char s_ap_ssid[33];
@@ -213,12 +214,22 @@ static void trial_end(void *arg)
 {
     (void)arg;
     bool ok = atomic_load(&s_trial_ip);
+    if (ok && s_trial_decided) {
+        return; /* an address after the timeout chose to revert: never keep */
+    }
+    if (!ok) {
+        s_trial_decided = true;
+    }
     esp_err_t err = ok ? config_wifi_keep() : config_wifi_revert();
     if (err == ESP_ERR_INVALID_STATE) {
         return; /* the other outcome came first */
     }
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "ending the Wi-Fi trial failed: %s", esp_err_to_name(err));
+        if (!ok) {
+            /* NVS may be half reverted: the next boot runs the trial again. */
+            http_schedule_reboot(1000);
+        }
     } else if (ok) {
         ESP_LOGI(TAG, "\"%s\" works; the previous network is forgotten", s_ssid);
     } else {

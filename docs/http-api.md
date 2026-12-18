@@ -26,7 +26,7 @@ to 5 minutes. The same throttle applies to the current-password check in
 |---|---|---|
 | `GET /` | – | Control page |
 | `GET /api/info` | – | firmware, device_id, hostname, label, mDNS service and instance, port, caps, envelope, `max_leds` per type |
-| `GET /api/status` | – | Wi-Fi (`state`, `ssid`, `wifi_reverted`: the network of the last Wi-Fi change that got no address, else empty), IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name), `playback` (`on`, `frames`, `loops`, `reason`, without the file name) |
+| `GET /api/status` | – | Wi-Fi (`state`, `ssid`, `wifi_reverted`: the network of the last Wi-Fi change that did not work, else empty), IP, RSSI, uptime, free internal RAM and PSRAM, ShieldNet counters, LEDs (type, count, refreshes), demo, SD, `record` (the counters of `GET /api/record`, without the file name), `playback` (`on`, `frames`, `loops`, `reason`, without the file name) |
 | `GET /api/effects` | – | `{"effects":[{"id","name"}],"speed_min","speed_max"}` |
 | `POST /api/login` | – | `{"password"}` → `{"token","expires_in"}` (429 + `Retry-After` when throttled) |
 | `POST /api/logout` | ✓ | Ends this token |

@@ -304,6 +304,11 @@ esp_err_t config_wifi_keep(void)
         err = nvs_erase_key(h, "ssid_old");
         if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_ERR_INVALID_STATE;
         if (err == ESP_OK) err = nvs_erase_key(h, "wpass_old");
+        if (err == ESP_OK) {
+            /* After the trial keys: a cut before this leaves only a stale notice. */
+            esp_err_t e2 = nvs_erase_key(h, "ssid_bad");
+            if (e2 == ESP_OK) s_ssid_bad[0] = '\0';
+        }
         if (err == ESP_OK) err = nvs_commit(h);
         nvs_close(h);
     }
