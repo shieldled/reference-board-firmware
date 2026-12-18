@@ -32,3 +32,9 @@ The same flow as an API call:
 curl -X POST http://192.168.4.1/api/provision -H 'Content-Type: application/json' \
   -d '{"ssid":"MyWiFi","wifi_password":"...","psk":"<64 hex>","label":"Stage left","admin_password":"..."}'
 ```
+
+The setup page does not test the network. If the SSID or password is
+wrong, the board keeps trying it and cannot be reached: hold the button for
+5 s (factory reset) and set it up again. A later change with
+`PUT /api/wifi` or the control page's Wi-Fi card is tested instead: see
+[HTTP API](http-api.md).

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "net.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -12,20 +13,27 @@
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_system.h"
+#include "esp_timer.h"
 #include "sodium.h"
 
 #include "config.h"
+#include "http_util.h"
 
 static const char *TAG = "net";
 
 #define RETRY_MIN_MS 1000
 #define RETRY_MAX_MS 30000
+#define TRIAL_MS 60000 /* two RETRY_MAX_MS: 5-6 attempts on new credentials */
 
 static volatile net_state_t s_state = NET_STATE_DOWN;
 static esp_netif_t *s_sta;
 static esp_netif_t *s_ap;
 static net_ip_cb_t s_ip_cb;
 static TimerHandle_t s_retry;
+static esp_timer_handle_t s_trial; /* only while the credentials are on trial */
+static atomic_bool s_trial_ip;     /* the trial got an address */
+static bool s_trial_decided;       /* the timeout chose to revert (esp_timer task only) */
 static uint32_t s_retry_ms = RETRY_MIN_MS;
 static char s_hostname[32];
 static char s_ap_ssid[33];
@@ -200,6 +208,37 @@ static void retry_cb(TimerHandle_t t)
     esp_wifi_connect();
 }
 
+/* esp_timer task: a trial ends TRIAL_MS after the start, or just after its
+ * first address. NVS is written here, not on the event task. */
+static void trial_end(void *arg)
+{
+    (void)arg;
+    bool ok = atomic_load(&s_trial_ip);
+    if (ok && s_trial_decided) {
+        return; /* an address after the timeout chose to revert: never keep */
+    }
+    if (!ok) {
+        s_trial_decided = true;
+    }
+    esp_err_t err = ok ? config_wifi_keep() : config_wifi_revert();
+    if (err == ESP_ERR_INVALID_STATE) {
+        return; /* the other outcome came first */
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "ending the Wi-Fi trial failed: %s", esp_err_to_name(err));
+        if (!ok) {
+            /* NVS may be half reverted: the next boot runs the trial again. */
+            http_schedule_reboot(1000);
+        }
+    } else if (ok) {
+        ESP_LOGI(TAG, "\"%s\" works; the previous network is forgotten", s_ssid);
+    } else {
+        ESP_LOGW(TAG, "no address on \"%s\" in %d s; restarting on the previous network",
+                 s_ssid, TRIAL_MS / 1000);
+        http_schedule_reboot(1000);
+    }
+}
+
 static void on_sta_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
@@ -222,6 +261,11 @@ static void on_sta_event(void *arg, esp_event_base_t base, int32_t id, void *dat
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *e = data;
         ESP_LOGI(TAG, "online: " IPSTR "/" IPSTR, IP2STR(&e->ip_info.ip), IP2STR(&e->ip_info.netmask));
+        if (s_trial != NULL && !atomic_exchange(&s_trial_ip, true)) {
+            /* trial_end keeps the credentials, on the esp_timer task. */
+            esp_timer_stop(s_trial);
+            esp_timer_start_once(s_trial, 1000);
+        }
         s_state = NET_STATE_ONLINE;
         if (s_ip_cb != NULL) {
             s_ip_cb(&e->ip_info);
@@ -246,6 +290,10 @@ esp_err_t net_start_sta(net_ip_cb_t cb)
     ESP_RETURN_ON_ERROR(wifi_init(), TAG, "wifi");
     s_retry = xTimerCreate("wifi_retry", pdMS_TO_TICKS(RETRY_MIN_MS), pdFALSE, NULL, retry_cb);
     ESP_RETURN_ON_FALSE(s_retry != NULL, ESP_ERR_NO_MEM, TAG, "timer");
+    if (config_wifi_on_trial()) {
+        const esp_timer_create_args_t ta = { .callback = trial_end, .name = "wifi_trial" };
+        ESP_RETURN_ON_ERROR(esp_timer_create(&ta, &s_trial), TAG, "trial timer");
+    }
     ESP_RETURN_ON_ERROR(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_sta_event, NULL),
                         TAG, "events");
     ESP_RETURN_ON_ERROR(esp_event_handler_register(IP_EVENT, ESP_EVENT_ANY_ID, on_sta_event, NULL),
@@ -262,8 +310,19 @@ esp_err_t net_start_sta(net_ip_cb_t cb)
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "mode");
     esp_err_t err = esp_wifi_set_config(WIFI_IF_STA, &sta);
     sodium_memzero(&sta, sizeof(sta));
+    if (err != ESP_OK && s_trial != NULL && config_wifi_revert() == ESP_OK) {
+        /* No file is open yet: the recorder and player start after this. */
+        ESP_LOGW(TAG, "the Wi-Fi driver refused \"%s\" (%s); restarting on the previous network",
+                 s_ssid, esp_err_to_name(err));
+        esp_restart();
+    }
     ESP_RETURN_ON_ERROR(err, TAG, "STA config");
     s_state = NET_STATE_CONNECTING;
+    if (s_trial != NULL) {
+        ESP_LOGW(TAG, "\"%s\" is on trial: without an address in %d s, the previous network comes back",
+                 s_ssid, TRIAL_MS / 1000);
+        ESP_RETURN_ON_ERROR(esp_timer_start_once(s_trial, (uint64_t)TRIAL_MS * 1000), TAG, "trial timer");
+    }
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start");
     /* Power save costs throughput and adds latency jitter to frames. */
     esp_wifi_set_ps(WIFI_PS_NONE);

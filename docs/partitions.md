@@ -65,8 +65,11 @@ user files). It has two namespaces:
 | `port` | u16 | `PUT /api/config` | ShieldNet UDP port |
 | `autoplay` | string | `PUT /api/playback`, control page | Name of the start-up recording (empty: none) |
 | `ap_pass` | string | first unprovisioned boot | The unit's 8-digit setup network password |
-| `ssid` | string | provisioning, `PUT /api/wifi` | Wi-Fi network |
-| `wpass` | string | provisioning, `PUT /api/wifi` | Wi-Fi password |
+| `ssid` | string | provisioning, `PUT /api/wifi`, end of a failed trial | Wi-Fi network |
+| `wpass` | string | provisioning, `PUT /api/wifi`, end of a failed trial | Wi-Fi password |
+| `ssid_old` | string | `PUT /api/wifi` | The previous Wi-Fi network, kept while a change is on trial (its presence marks the trial); erased once the new network gives an address, or when the board goes back to it after 60 s |
+| `wpass_old` | string | `PUT /api/wifi` | The previous Wi-Fi password, same lifetime (written before `ssid_old`, erased after it) |
+| `ssid_bad` | string | end of a failed trial | The network of the last Wi-Fi change that did not work (no address in 60 s, or refused by the Wi-Fi driver) (`wifi_reverted` in `GET /api/status`); erased by the next `PUT /api/wifi` |
 | `pwhash` | string | provisioning, `PUT /api/password` | Admin password, Argon2id (libsodium `crypto_pwhash_str`, t=3, m=64 KiB) |
 
 A missing or out-of-range setting falls back to its default: the Kconfig
@@ -108,10 +111,10 @@ newer format, the firmware erases the partition and starts unprovisioned.
 ### Sizing
 
 NVS stores data in 32-byte entries; strings and blobs take one entry plus
-their length rounded up to 32 bytes. The firmware's own data is under 1 KiB. The 6 pages give room for wear levelling, as each
+their length rounded up to 32 bytes. The firmware's own data is under 1.5 KiB. The 6 pages give room for wear levelling, as each
 write appends a new entry until a page is full and garbage-collected. Settings
 are written only when they change from the API, the control page or the
-button, never periodically.
+button (and once when a Wi-Fi change's trial ends), never periodically.
 
 ## Flash and PSRAM
 

@@ -45,14 +45,14 @@ Diff the covered files against the sync commit, update each affected action from
 
 | Action | Code | Atomic unit | Guarded state |
 |---|---|---|---|
-| HBegDemo, BBegToggle, U1-U4, U4f | `h_demo_put`, `toggle_demo` via `config_update_apply` (main/config.c:162) | config lock take; store (NVS); apply (`leds_set_demo`, main/leds.c:431, under `s_fb_lock`); release + decision to stop | config lock, saved demo, `s_demo`, `s_playback` |
+| HBegDemo, BBegToggle, U1-U4, U4f | `h_demo_put`, `toggle_demo` via `config_update_apply` (main/config.c:170) | config lock take; store (NVS); apply (`leds_set_demo`, main/leds.c:431, under `s_fb_lock`); release + decision to stop | config lock, saved demo, `s_demo`, `s_playback` |
 | HBegStart, BBegStart, HBegStop, BBegStop, TBeg, Take, Send, SendTO, RecvOk, RecvSkip, RecvTO, Ret | `slr_play_start/stop_reason` callers, `call` main/slr_play.c:553, `sd_card_unmount` main/sd_card.c:112 | API mutex, one queue send, one queue receive | `s_api`, `s_cmd`, `s_reply`, `s_seq` |
 | PRecv, PHandle, PReply | `player_task`, `handle_cmd` main/slr_play.c:376 | one queue receive; one test of fd and `leds_get_demo()`; `xQueueOverwrite` | `s_cmd`, `s_reply`, `s_fd` |
 | E1-E4 | `end_show` main/slr_play.c:181 | close; one locked region (PLAY busy); `leds_set_playback(false)` | `s_fd`, PLAY busy slot, `s_playback` |
 | PPub, PNat | `play_step` main/slr_play.c:453, `leds_publish_playback` main/leds.c:503 | one locked region | `s_playback` |
 | S0-S3 | `start_file` main/slr_play.c:228 | mounted check; first locked section (REC check, open); scan; swap locked section | REC/PLAY busy slots, candidate fd |
 | S4a-S5 | `do_start` main/slr_play.c:344 (`config_update_apply`, `leds_set_playback(true)`) | as the demo updater | saved demo, `s_demo`, `s_playback` |
-| HDel, HPut1, HPut2 | `sd_delete`, `sd_put` (wrapped by `h_sd_delete`, `h_sd_put`; the rename is `sd_replace_commit`, main/sd_replace.c) main/http_api.c:783-805, 698-771 | one locked region each | busy slots, files |
+| HDel, HPut1, HPut2 | `sd_delete`, `sd_put` (wrapped by `h_sd_delete`, `h_sd_put`; the rename is `sd_replace_commit`, main/sd_replace.c) main/http_api.c:793-815, 708-781 | one locked region each | busy slots, files |
 | HRec, RecClose, RecClear | `start_locked` main/slr_rec.c:507-517, `finish` main/slr_rec.c | one locked region; close; one locked region | REC busy slot |
 
 ## Bounds and assumptions

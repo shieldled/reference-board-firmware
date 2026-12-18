@@ -234,17 +234,17 @@ S5 ==
     /\ pp = "s5" /\ pErr' = FALSE /\ pp' = "rp"
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, delNfd, badRem, ex, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, pc, cmd, mySeq, got, tgt, pf, cur, endRet, tOk>>
 
-\* sd_delete main/http_api.c:789-799: under slr_files_lock, busy check, sd_replace_recover (refuses while STUCK; renames only ~upload.old onto an absent name, deletes only ~ names), then remove()
+\* sd_delete main/http_api.c:799-809: under slr_files_lock, busy check, sd_replace_recover (refuses while STUCK; renames only ~upload.old onto an absent name, deletes only ~ names), then remove()
 HDel(f) ==
     /\ FileOps /\ pc["H"] = "idle" /\ f \in ex /\ ~(recB = f \/ plB = f) /\ ex' = ex \ {f} /\ badRem' = (badRem \/ fdOpen = f \/ recFd = f) /\ delNfd' = (delNfd \/ nfdOpen = f)
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, pc, cmd, mySeq, got, tgt, pf, pp, cur, endRet, pErr, tOk>>
 
-\* sd_put main/http_api.c:707-711: under slr_files_lock, busy check, and sd_replace_recover (renames only ~upload.old onto an absent name, deletes only ~ names) before the upload
+\* sd_put main/http_api.c:717-721: under slr_files_lock, busy check, and sd_replace_recover (renames only ~upload.old onto an absent name, deletes only ~ names) before the upload
 HPut1(f) ==
     /\ FileOps /\ pc["H"] = "idle" /\ ~(recB = f \/ plB = f) /\ pf' = [pf EXCEPT !["H"] = f] /\ pc' = [pc EXCEPT !["H"] = "p2"]
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, delNfd, badRem, ex, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, cmd, mySeq, got, tgt, pp, cur, endRet, pErr, tOk>>
 
-\* sd_put main/http_api.c:753-760: under slr_files_lock, busy re-check, then sd_replace_commit (main/sd_replace.c) replaces the file
+\* sd_put main/http_api.c:763-770: under slr_files_lock, busy re-check, then sd_replace_commit (main/sd_replace.c) replaces the file
 HPut2 ==
     /\ FileOps /\ pc["H"] = "p2" /\ ((~(recB = pf["H"] \/ plB = pf["H"]) /\ ex' = ex \cup {pf["H"]} /\ badRem' = (badRem \/ (pf["H"] \in ex /\ (fdOpen = pf["H"] \/ recFd = pf["H"]))) /\ delNfd' = (delNfd \/ (pf["H"] \in ex /\ nfdOpen = pf["H"]))) \/ ((recB = pf["H"] \/ plB = pf["H"]) /\ UNCHANGED <<ex, badRem, delNfd>>)) /\ pc' = [pc EXCEPT !["H"] = "idle"]
     /\ UNCHANGED <<lDemo, lPb, sDemo, cfg, dgen, showD, badEnd, badPub, nvsFail, recB, recFd, plB, fdOpen, nfdOpen, sd, cq, rq, seq, mu, cmd, mySeq, got, tgt, pf, pp, cur, endRet, pErr, tOk>>

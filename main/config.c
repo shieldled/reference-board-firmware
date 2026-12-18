@@ -31,6 +31,8 @@ static const char *TAG = "config";
 static SemaphoreHandle_t s_lock;
 static fw_settings_t s_settings;
 static char s_ap_pass[CFG_AP_PASS_LEN + 1];
+static SemaphoreHandle_t s_wifi_lock; /* the Wi-Fi credential keys */
+static char s_ssid_bad[CFG_SSID_MAX + 1];
 
 static void defaults(fw_settings_t *s)
 {
@@ -94,6 +96,10 @@ static void load_settings(void)
     if (nvs_get_str(h, "ap_pass", s_ap_pass, &len) != ESP_OK || strlen(s_ap_pass) != CFG_AP_PASS_LEN) {
         s_ap_pass[0] = '\0';
     }
+    len = sizeof(s_ssid_bad);
+    if (nvs_get_str(h, "ssid_bad", s_ssid_bad, &len) != ESP_OK) {
+        s_ssid_bad[0] = '\0';
+    }
     nvs_close(h);
 }
 
@@ -109,6 +115,8 @@ esp_err_t config_init(void)
     ESP_RETURN_ON_FALSE(sodium_init() >= 0, ESP_FAIL, TAG, "libsodium init failed");
     s_lock = xSemaphoreCreateMutex();
     ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_NO_MEM, TAG, "no memory");
+    s_wifi_lock = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_wifi_lock != NULL, ESP_ERR_NO_MEM, TAG, "no memory");
     load_settings();
     return ESP_OK;
 }
@@ -226,6 +234,118 @@ esp_err_t config_set_wifi(const char *ssid, const char *pass)
     if (err == ESP_OK) err = nvs_commit(h);
     nvs_close(h);
     return err;
+}
+
+/* ---- Wi-Fi change on trial -------------------------------------------- */
+
+/* "ssid_old" marks a trial. It is written after "wpass_old" and erased
+ * before it, and every sequence below is ordered so that a power cut leaves
+ * either a trial or credentials that have had an address. */
+static bool on_trial(nvs_handle_t h)
+{
+    size_t len = 0;
+    return nvs_get_str(h, "ssid_old", NULL, &len) == ESP_OK;
+}
+
+bool config_wifi_on_trial(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NS_FW, NVS_READONLY, &h) != ESP_OK) {
+        return false;
+    }
+    bool t = on_trial(h);
+    nvs_close(h);
+    return t;
+}
+
+esp_err_t config_try_wifi(const char *ssid, const char *pass)
+{
+    ESP_RETURN_ON_FALSE(ssid != NULL && ssid[0] != '\0' && strlen(ssid) <= CFG_SSID_MAX,
+                        ESP_ERR_INVALID_ARG, TAG, "bad SSID");
+    ESP_RETURN_ON_FALSE(pass != NULL && strlen(pass) <= CFG_WIFI_PASS_MAX &&
+                        (pass[0] == '\0' || strlen(pass) >= 8),
+                        ESP_ERR_INVALID_ARG, TAG, "bad Wi-Fi password");
+    /* 64 characters are a WPA key, not a passphrase: the driver may refuse
+     * anything but hex at boot. */
+    ESP_RETURN_ON_FALSE(strlen(pass) < CFG_WIFI_PASS_MAX ||
+                        strspn(pass, "0123456789abcdefABCDEF") == CFG_WIFI_PASS_MAX,
+                        ESP_ERR_INVALID_ARG, TAG, "Wi-Fi password: 64 characters must be hex");
+    char old_ssid[CFG_SSID_MAX + 1], old_pass[CFG_WIFI_PASS_MAX + 1];
+    xSemaphoreTake(s_wifi_lock, portMAX_DELAY);
+    esp_err_t err = config_get_wifi(old_ssid, old_pass);
+    nvs_handle_t h;
+    if (err == ESP_OK) err = nvs_open(NS_FW, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        if (on_trial(h)) {
+            err = ESP_ERR_INVALID_STATE;
+        }
+        if (err == ESP_OK) err = nvs_set_str(h, "wpass_old", old_pass);
+        if (err == ESP_OK) err = nvs_set_str(h, "ssid_old", old_ssid);
+        if (err == ESP_OK) err = nvs_set_str(h, "ssid", ssid);
+        if (err == ESP_OK) err = nvs_set_str(h, "wpass", pass);
+        if (err == ESP_OK) {
+            err = nvs_erase_key(h, "ssid_bad");
+            if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
+        }
+        if (err == ESP_OK) err = nvs_commit(h);
+        nvs_close(h);
+    }
+    xSemaphoreGive(s_wifi_lock);
+    sodium_memzero(old_pass, sizeof(old_pass));
+    return err;
+}
+
+esp_err_t config_wifi_keep(void)
+{
+    xSemaphoreTake(s_wifi_lock, portMAX_DELAY);
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NS_FW, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        err = nvs_erase_key(h, "ssid_old");
+        if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_ERR_INVALID_STATE;
+        if (err == ESP_OK) err = nvs_erase_key(h, "wpass_old");
+        if (err == ESP_OK) {
+            /* After the trial keys: a cut before this leaves only a stale notice. */
+            esp_err_t e2 = nvs_erase_key(h, "ssid_bad");
+            if (e2 == ESP_OK) s_ssid_bad[0] = '\0';
+        }
+        if (err == ESP_OK) err = nvs_commit(h);
+        nvs_close(h);
+    }
+    xSemaphoreGive(s_wifi_lock);
+    return err;
+}
+
+esp_err_t config_wifi_revert(void)
+{
+    char ssid[CFG_SSID_MAX + 1], old_ssid[CFG_SSID_MAX + 1], old_pass[CFG_WIFI_PASS_MAX + 1];
+    xSemaphoreTake(s_wifi_lock, portMAX_DELAY);
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NS_FW, NVS_READWRITE, &h);
+    if (err == ESP_OK) {
+        size_t len = sizeof(old_ssid);
+        err = nvs_get_str(h, "ssid_old", old_ssid, &len);
+        if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_ERR_INVALID_STATE;
+        len = sizeof(old_pass);
+        if (err == ESP_OK) err = nvs_get_str(h, "wpass_old", old_pass, &len);
+        len = sizeof(ssid);
+        if (err == ESP_OK) err = nvs_get_str(h, "ssid", ssid, &len);
+        if (err == ESP_OK) err = nvs_set_str(h, "ssid_bad", ssid);
+        if (err == ESP_OK) err = nvs_set_str(h, "ssid", old_ssid);
+        if (err == ESP_OK) err = nvs_set_str(h, "wpass", old_pass);
+        if (err == ESP_OK) err = nvs_erase_key(h, "ssid_old");
+        if (err == ESP_OK) err = nvs_erase_key(h, "wpass_old");
+        if (err == ESP_OK) err = nvs_commit(h);
+        nvs_close(h);
+    }
+    xSemaphoreGive(s_wifi_lock);
+    sodium_memzero(old_pass, sizeof(old_pass));
+    return err;
+}
+
+const char *config_wifi_reverted(void)
+{
+    return s_ssid_bad;
 }
 
 /* ---- k_dev ------------------------------------------------------------- */
