@@ -16,7 +16,7 @@ description: Model-checks LED source arbitration (demo / playback / controller),
 7. A show started after a demo-on request is not ended by that request's "demo" STOP (`leds_get_demo()` guard, main/slr_play.c:384).
 8. After `sd_card_unmount`'s `slr_play_stop` returned true the player holds no file, now or later (START refuses when the card is not mounted, main/slr_play.c:234).
 
-Intent: plan 003 "Design" and the header comments of `main/slr_play.h` and `main/leds.h`.
+Intent: the header comments of `main/slr_play.h` and `main/leds.h` (plan 003, merged at `b9e1060`).
 
 ## Run
 
@@ -69,4 +69,4 @@ Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its 
 
 ## Changing the promise on purpose
 
-Record the old and new wording here with the evidence (plan or commit) before editing the model.
+Record the old and new wording here with the evidence (a commit; `plans/` is not tracked, so quote a plan rather than cite it) before editing the model.

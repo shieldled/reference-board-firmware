@@ -54,7 +54,8 @@ answer 503. `DELETE` and `PUT /api/sd/<name>` answer 409 `file in use` for a
 file being recorded or played (in any letter case); downloading it while it records
 returns the data up to its last sync (about a second behind). A restart or factory reset during
 a transfer ends it: a download is cut off (the chunked response never
-completes), and an upload fails and leaves the old file.
+completes), and an upload fails and leaves the old file, or the new one if it
+was already being swapped in (that upload normally still answers 200).
 `PUT` onto a folder answers 409 `not a file` (folders come only from a PC).
 A replace is journalled in the hidden `~upload.jnl`: after a power cut during
 it, the next start leaves either the old or the new file under its name. If

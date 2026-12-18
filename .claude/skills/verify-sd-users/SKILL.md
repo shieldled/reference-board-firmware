@@ -11,7 +11,7 @@ description: Model-checks that the SD card is never unmounted under a FatFs user
 2. An acquire whose `s_users` increment came after the unmounter's compare-exchange never does a FatFs call (it sees the state is not mounted, backs out, returns false).
 3. When the unmounter's wait for `s_users == 0` ends (`SD_USERS_WAIT_MS`) with users left, it does not unmount: `s_state` goes to unmounted with the VFS still mounted (memory-safe, like a power cut). Expected by design, not a bug.
 
-Intent: plans/004-sd-unmount-transfers.md "Design" and the header comment of `sd_card_acquire` in `main/sd_card.h`.
+Intent: the header comment of `sd_card_acquire` in `main/sd_card.h`, and plan 004's design (commits `52b0bbd` and `4300636`, merged in `7f5c9ee`): `sd_card_acquire` increments `s_users` before it loads `s_state`, and `sd_card_unmount`'s compare-exchange comes before its first load of `s_users`, both sequentially consistent (never `memory_order_relaxed`), so either the acquirer sees that the unmount has begun and backs out, or the unmounter sees the count. `s_users` stays in internal RAM (never `EXT_RAM_BSS_ATTR`: the Xtensa atomic instruction does not work on PSRAM). `u` comes from the wait loop's last load, so an acquirer that backs out between two loads cannot turn a finished wait into a skip. Users left after `SD_USERS_WAIT_MS` make the board restart without unmounting: memory-safe (nothing is freed), like a power cut during that call.
 
 ## Run
 
@@ -64,4 +64,4 @@ Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_
 
 ## Changing the promise on purpose
 
-Record the old and new wording here with the evidence (plan or commit) before editing the model.
+Record the old and new wording here with the evidence (a commit; `plans/` is not tracked, so quote a plan rather than cite it) before editing the model.
