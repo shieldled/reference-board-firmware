@@ -111,12 +111,22 @@ class DnsReplyTest(unittest.TestCase):
         self.assertEqual(self.run_c(req), (45, answered(req, 0x8100, 29, [12]), ["example.com"]))
 
     def test_two_questions(self):
+        # RFC 9619: more than one question is FORMERR; the reply is the header alone
         req = query(("example.com", A), ("other.test", A))
-        self.assertEqual(self.run_c(req), (77, answered(req, 0x8100, 45, [12, 29]), ["example.com", "other.test"]))
+        self.assertEqual(self.run_c(req), (12, header(0x8101, 0), []))
 
     def test_aaaa_then_a(self):
-        req = query(("example.com", AAAA), ("other.test", A))
-        self.assertEqual(self.run_c(req), (61, answered(req, 0x8100, 45, [29]), ["other.test"]))
+        # FORMERR even though the A question alone would be answered; RD and CD copied, AD not
+        req = query(("example.com", AAAA), ("other.test", A), flags=0x0130)
+        self.assertEqual(self.run_c(req), (12, header(0x8111, 0), []))
+
+    def test_question_count_max(self):
+        # QDCOUNT 65535 and no question bytes: FORMERR, decided before any question is read
+        req = header(0x0100, 0xFFFF)
+        self.assertEqual(self.run_c(req), (12, header(0x8101, 0), []))
+        # the 12-byte header fits because the 12-byte query had to fit reply_max
+        self.assertEqual(self.run_c(req, reply_max=12), (12, header(0x8101, 0), []))
+        self.assertEqual(self.run_c(req, reply_max=11), NO_REPLY)
 
     def test_root_name(self):
         req = query(("", A))
@@ -137,6 +147,7 @@ class DnsReplyTest(unittest.TestCase):
         self.assertEqual(self.run_c(req, reply_max=45), (45, answered(req, 0x8100, 29, [12]), ["example.com"]))
 
     def test_header_only(self):
+        # QDCOUNT 0 is not a format error (RFC 9619 4, RFC 7873 5.4)
         req = header(0x0100, 0)  # 12 bytes, no question
         self.assertEqual(self.run_c(req), (12, answered(req, 0x8100, 12, []), []))
 
@@ -153,17 +164,17 @@ class DnsReplyTest(unittest.TestCase):
         req = header(0x0100, 1) + name("example.com") + struct.pack(">HH", A, CH)
         self.assertEqual(self.run_c(req), (29, answered(req, 0x8100, 29, []), []))
 
-    def test_class_chaos_then_in(self):
-        req = header(0x0100, 2) + name("example.com") + struct.pack(">HH", A, CH) + name("other.test") + struct.pack(">HH", A, 1)
-        self.assertEqual(self.run_c(req), (61, answered(req, 0x8100, 45, [29]), ["other.test"]))
-
     # ---- no reply ----
 
     def test_opcode(self):
         self.assertEqual(self.run_c(query(("example.com", A), flags=0x2100)), (0, b"", []))
+        # RFC 9619 covers opcode 0 only: two questions under another opcode still get no reply
+        self.assertEqual(self.run_c(query(("example.com", A), ("other.test", A), flags=0x2100)), (0, b"", []))
 
     def test_response_ignored(self):
         self.assertEqual(self.run_c(query(("example.com", A), flags=0x8100)), (0, b"", []))
+        # a response is never answered, not even with FORMERR: no reply loop between two servers
+        self.assertEqual(self.run_c(query(("example.com", A), ("other.test", A), flags=0x8100)), (0, b"", []))
 
     def test_short_header(self):
         self.assertEqual(self.run_c(bytes.fromhex("1234010000")), NO_REPLY)
