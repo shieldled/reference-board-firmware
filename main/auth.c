@@ -33,44 +33,41 @@ void auth_init(void)
     s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
 }
 
-/* The client's address, IPv4 mapped into IPv6; all zero when unknown (such
- * clients share one throttle entry). */
-static void peer_of(int sockfd, uint8_t addr[16])
+/* The client's address, IPv4 mapped into IPv6. False when lwIP no longer
+ * has it: the connection was reset or aborted, so no answer can reach the
+ * client. Such an attempt is refused unchecked: a shared all-zero key
+ * would let one host count as a second address against the budget. */
+static bool peer_of(int sockfd, uint8_t addr[16])
 {
     struct sockaddr_storage ss;
     socklen_t len = sizeof(ss);
     memset(addr, 0, 16);
     if (getpeername(sockfd, (struct sockaddr *)&ss, &len) != 0) {
-        return;
+        return false;
     }
 #if LWIP_IPV6
     if (ss.ss_family == AF_INET6) {
         memcpy(addr, &((struct sockaddr_in6 *)&ss)->sin6_addr, 16);
-        return;
+        return true;
     }
 #endif
     if (ss.ss_family == AF_INET) {
         addr[10] = 0xff;
         addr[11] = 0xff;
         memcpy(addr + 12, &((struct sockaddr_in *)&ss)->sin_addr, 4);
+        return true;
     }
-}
-
-int auth_retry_after(int sockfd)
-{
-    uint8_t addr[16];
-    peer_of(sockfd, addr);
-    xSemaphoreTake(s_lock, portMAX_DELAY);
-    int64_t w = auth_thr_wait(&s_thr, addr, now_s());
-    xSemaphoreGive(s_lock);
-    return (int)w;
+    return false;
 }
 
 /* Called with s_lock held: one attempt at a time. A throttled client is
- * refused before its password is checked, even the right one. */
-static auth_result_t verify_locked(const uint8_t addr[16], const char *password)
+ * refused before its password is checked, even the right one; *wait_s is
+ * then the wait that refused it (at least 1). */
+static auth_result_t verify_locked(const uint8_t addr[16], const char *password, int *wait_s)
 {
-    if (auth_thr_wait(&s_thr, addr, now_s()) > 0) {
+    int64_t w = auth_thr_wait(&s_thr, addr, now_s());
+    if (w > 0) {
+        *wait_s = (int)w;
         return AUTH_THROTTLED;
     }
     if (!config_check_password(password)) {
@@ -84,19 +81,25 @@ static auth_result_t verify_locked(const uint8_t addr[16], const char *password)
 auth_result_t auth_verify(int sockfd, const char *password)
 {
     uint8_t addr[16];
-    peer_of(sockfd, addr);
+    int wait_s;
+    if (!peer_of(sockfd, addr)) {
+        return AUTH_THROTTLED;
+    }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    auth_result_t r = verify_locked(addr, password);
+    auth_result_t r = verify_locked(addr, password, &wait_s);
     xSemaphoreGive(s_lock);
     return r;
 }
 
-auth_result_t auth_login(int sockfd, const char *password, char *token, size_t cap)
+auth_result_t auth_login(int sockfd, const char *password, char *token, size_t cap, int *retry_after_s)
 {
     uint8_t addr[16];
-    peer_of(sockfd, addr);
+    *retry_after_s = 1;
+    if (!peer_of(sockfd, addr)) {
+        return AUTH_THROTTLED;
+    }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    auth_result_t r = verify_locked(addr, password);
+    auth_result_t r = verify_locked(addr, password, retry_after_s);
     if (r != AUTH_OK) {
         xSemaphoreGive(s_lock);
         return r;
@@ -127,6 +130,7 @@ static int find(const char *token)
     if (token == NULL || strlen(token) != AUTH_TOKEN_HEX_LEN ||
         sodium_hex2bin(bin, sizeof(bin), token, AUTH_TOKEN_HEX_LEN, NULL, &len, NULL) != 0 ||
         len != sizeof(bin)) {
+        sodium_memzero(bin, sizeof(bin));
         return -1;
     }
     int64_t now = now_s();
@@ -137,6 +141,7 @@ static int find(const char *token)
             found = i;
         }
     }
+    sodium_memzero(bin, sizeof(bin));
     return found;
 }
 

@@ -199,12 +199,14 @@ static esp_err_t h_login(httpd_req_t *req)
         return http_rejected(req);
     }
     char token[AUTH_TOKEN_HEX_LEN + 1];
-    auth_result_t r = auth_login(httpd_req_to_sockfd(req), http_json_str(body, "password"), token, sizeof(token));
+    int wait_s;
+    auth_result_t r = auth_login(httpd_req_to_sockfd(req), http_json_str(body, "password"), token,
+                                 sizeof(token), &wait_s);
     http_json_wipe(body, "password");
     cJSON_Delete(body);
     if (r == AUTH_THROTTLED) {
         char after[12];
-        snprintf(after, sizeof(after), "%d", auth_retry_after(httpd_req_to_sockfd(req)));
+        snprintf(after, sizeof(after), "%d", wait_s);
         httpd_resp_set_hdr(req, "Retry-After", after);
         return http_send_error(req, 429, "too many attempts, try later");
     }
@@ -235,6 +237,7 @@ static esp_err_t h_logout(httpd_req_t *req)
     if (http_bearer(req, token, sizeof(token))) {
         auth_logout(token);
     }
+    sodium_memzero(token, sizeof(token));
     return http_send_ok(req);
 }
 

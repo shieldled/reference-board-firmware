@@ -8,17 +8,29 @@
   uses it. Set a key only on a network you trust, or build with
   `CONFIG_FW_API_ALLOW_PSK_CHANGE` off and re-key through a factory reset and
   the provisioning AP.
-- The firmware wipes the PSK and passwords from its own buffers. Copies in
-  esp_http_server's receive buffers and lwIP's packet buffers are freed
-  without being wiped.
+- The firmware wipes the PSK, passwords and its working copies of login
+  tokens from its own buffers. The token table keeps each token in RAM
+  until its slot is reused, a logout or password change clears it, or the
+  board restarts. Copies in esp_http_server's receive and header buffers
+  (the `Authorization` header holds the token of every authenticated
+  request) and lwIP's packet buffers are freed without being wiped.
 - The login throttle is per client address, so one host sending wrong
-  passwords cannot lock out another. All addresses share one budget of wrong
-  passwords, so guessing from many addresses is no faster than from one. Two
-  or more addresses guessing together (one LAN host can use several) can
-  keep that budget spent: an address that has not logged in since the last
-  restart (every address, right after a restart) is then refused until they
-  stop. Clients behind one NAT or proxy address share a throttle, and so
-  does a host that takes over the admin's IP address.
+  passwords cannot lock out another. Each address gets 3 wrong passwords,
+  then a wait that doubles from 1 s up to 5 minutes before each further
+  one: about 298 a day. Every wrong password also spends a budget shared by
+  all addresses: 24, then one more every 5 minutes. While it is spent, only
+  addresses that logged in since the last restart may try, so all the
+  others together get about 311 a day however many they are, and each
+  restart grants the 24 again. An address that has logged in is held only
+  to its own wait, so each such address an attacker can use (one behind
+  the admin's NAT, or one the admin's device used earlier) adds up to 298
+  a day. Two or more addresses guessing together (one LAN host can use
+  several) can keep the budget spent: an address that has not logged in
+  since the last restart (every address, right after a restart) is then
+  refused until they stop. An attempt whose connection was reset or
+  aborted before its password check is refused unchecked and not counted.
+  Clients behind one NAT or proxy address share a throttle, and so does a
+  host that takes over the admin's IP address.
 - NVS is not encrypted by default, so anyone who can read the flash can read
   `k_dev`. For production, enable flash encryption and NVS encryption. That
   burns eFuses, which is why it is not on by default here.
