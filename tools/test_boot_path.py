@@ -128,6 +128,21 @@ class StaPasswordWipeTest(unittest.TestCase):
                                          "if(ret!=ESP_OK){s_state=NET_STATE_DOWN;}"), 1,
                          "Wi-Fi that did not start must read as down (status LED off)")
 
+    # The macros are counted above; a plain goto (or a jump hidden in a macro
+    # to a second label) could still skip the wipe. Whitespace is gone here,
+    # so "goto" is matched anywhere: a false hit fails, it never passes.
+    def test_every_goto_goes_to_wipe(self):
+        self.assertTrue(self.body, "main/net.c: no net_start_sta(net_ip_cb_t cb)")
+        targets = re.findall(r"goto([^;]*);", self.body)
+        self.assertEqual([t for t in targets if t != "wipe"], [],
+                         "every goto in net_start_sta must go to wipe:")
+
+    def test_one_label(self):
+        self.assertTrue(self.body, "main/net.c: no net_start_sta(net_ip_cb_t cb)")
+        labels = [m for m in re.findall(r"[;{}:]([A-Za-z_]\w*):", self.body)
+                  if m != "default" and not m.startswith("case")]
+        self.assertEqual(labels, ["wipe"], "wipe: must be the only label in net_start_sta")
+
 
 class OledWifiStateTest(unittest.TestCase):
     def test_down_is_not_connecting(self):

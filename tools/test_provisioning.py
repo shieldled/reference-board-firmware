@@ -104,16 +104,41 @@ class ProvisioningWiringTest(unittest.TestCase):
         self.assertEqual(w.count("ESP_RETURN_ON_FALSE("), 2, "config_set_wifi: the SSID check and the rule only")
         self.assertLess(w.index("wifi_pass_ok("), w.index("nvs_open("), "config_set_wifi: check before NVS")
 
-    # The admin password hash is the setup commit point: written last, so a
-    # failed setup leaves the board in setup mode.
+    # The admin password hash is the setup commit point: any old one erased
+    # first, the new one written last, so a failed setup leaves the board in
+    # setup mode.
     def test_setup_password_written_last(self):
         p = self.provision
         calls = re.findall(r"\b(config_\w+)\(", p)
-        self.assertEqual(calls, ["config_device_id", "config_set_kdev", "config_set_wifi", "config_update",
-                                 "config_set_password"],
+        self.assertEqual(calls, ["config_device_id", "config_clear_password", "config_set_kdev", "config_set_wifi",
+                                 "config_update", "config_set_password"],
                          "h_provision: config_set_password must be the last config_ call")
         self.assertEqual(p.count("if(err==ESP_OK)err=config_set_password(admin);"), 1)
         self.assertNotIn("nvs_", p, "h_provision writes only through config_*")
+
+    # A hash an unfinished factory reset left behind is erased before the
+    # first write (an absent one is not an error), or Wi-Fi and k_dev alone
+    # would make the board provisioned with that old password.
+    def test_setup_clears_old_password_first(self):
+        self.assertEqual(self.provision.count(
+            "esp_err_terr=config_clear_password();if(err==ESP_OK)err=config_set_kdev(k_dev,device_id);"
+            "sodium_memzero(k_dev,sizeof(k_dev));"), 1,
+            "h_provision: erase the stored hash, then store k_dev only if that worked; k_dev wiped either way")
+        config = flat("main/config.c")
+        clear = block(config, "esp_err_tconfig_clear_password(void){", "main/config.c")
+        store = block(config, "esp_err_tconfig_set_password(constchar*password){", "main/config.c")
+        key = re.search(r'nvs_set_str\(h,("\w+"),hash\)', store)
+        self.assertIsNotNone(key, "config_set_password: nvs_set_str(h, <key>, hash)")
+        self.assertEqual(clear, "esp_err_tconfig_clear_password(void){nvs_handle_th;"
+                         'ESP_RETURN_ON_ERROR(nvs_open(NS_FW,NVS_READWRITE,&h),TAG,"nvsopen");'
+                         f"esp_err_terr=nvs_erase_key(h,{key.group(1)});"
+                         "if(err==ESP_ERR_NVS_NOT_FOUND)err=ESP_OK;"
+                         "if(err==ESP_OK)err=nvs_commit(h);"
+                         "nvs_close(h);returnerr;}",
+                         "config_clear_password: erase config_set_password's key in its namespace; "
+                         "none stored is ESP_OK; any other error is returned")
+        self.assertEqual(store.count("nvs_open(NS_FW,NVS_READWRITE,&h)"), 1,
+                         "config_set_password writes the namespace config_clear_password erases")
 
     def test_provisioned_needs_password(self):
         self.assertRegex(self.provisioned, r"^boolconfig_is_provisioned\(void\)\{return[\w()&]*"
