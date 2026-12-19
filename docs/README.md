@@ -22,6 +22,7 @@
 main/app_main.c     boot: setup mode or station mode
 main/board.h        pins
 main/config.c       NVS: settings, Wi-Fi, k_dev + device_id, password hash
+main/wifi_pass.h    Wi-Fi password rule for config.c and portal.c (host-tested)
 main/net.c          SoftAP (+DHCP captive URI) and station with reconnect
 main/portal.c       provisioning HTTP + captive DNS
 main/dns_server.c   captive DNS socket task (from the Espressif captive_portal example)
@@ -47,9 +48,10 @@ tools/slr.py        .slr reference reader/writer: info, verify, extract, synth
 tools/test_*.py     host tests (make host-test): test_slr.py, test_sd_replace.py,
                     test_slr_rec.py, test_leds_tail.py, test_dns.py,
                     test_auth_throttle.py, test_host_check.py, test_boot_path.py,
-                    test_sn_server.py
+                    test_sn_server.py, test_provisioning.py
 tools/*_check.c     their C harnesses, built with ASan/UBSan: slr_check.c,
                     sd_replace_check.c, slr_rec_check.c, leds_tail_check.c,
                     dns_check.c,
-                    auth_throttle_check.c, host_check_check.c, sn_server_check.c
+                    auth_throttle_check.c, host_check_check.c,
+                    sn_server_check.c, wifi_pass_check.c
 ```
