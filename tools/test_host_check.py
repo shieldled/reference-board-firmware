@@ -44,10 +44,10 @@ class HostCheckTest(unittest.TestCase):
         self.assertEqual(r.stdout.splitlines()[-1], "ok", r.stdout)
 
     def test_host(self):
-        self.run_mode("host", 40)
+        self.run_mode("host", 41)
 
     def test_origin(self):
-        self.run_mode("origin", 17)
+        self.run_mode("origin", 18)
 
     def test_verdict(self):
         self.run_mode("verdict", 15)
@@ -71,7 +71,8 @@ class HostCheckTest(unittest.TestCase):
         self.assertIsNotNone(m, "host_allowed() not found")
         body = m.group(1)
         for text in ('hdr_value(req, "Host"', 'hdr_value(req, "Origin"', "req->method != HTTP_GET",
-                     "net_get_ip(&ip)", "net_hostname()", "NET_STATE_PROVISIONING"):
+                     "net_get_ip(&ip)", "const bool setup = net_get_state() == NET_STATE_PROVISIONING;",
+                     '.name = setup ? "" : net_hostname() };'):
             self.assertIn(text, body)
 
 
