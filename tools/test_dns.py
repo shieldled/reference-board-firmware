@@ -67,10 +67,12 @@ class DnsReplyTest(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.dir, ignore_errors=True)
 
-    def run_c(self, req):
-        """(ret, reply bytes, names looked up); fails on a sanitizer report."""
+    def run_c(self, req, reply_max=None):
+        """(ret, reply bytes, names looked up); fails on a sanitizer report.
+        reply_max: the reply buffer size (dns_check's default: 256)."""
         env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0")
-        r = subprocess.run([self.exe, req.hex()], cwd=ROOT, capture_output=True, text=True, env=env)
+        args = [self.exe, req.hex()] + ([str(reply_max)] if reply_max is not None else [])
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         ret, reply, lookups = None, b"", []
         for line in r.stdout.splitlines():
@@ -126,14 +128,13 @@ class DnsReplyTest(unittest.TestCase):
         self.assertEqual(self.run_c(query(("a" * 63 + "." + "b" * 62 + ".c", A))), NO_REPLY)
 
     def test_reply_full(self):
-        ret, reply, _ = self.run_c(query(*[("a", A)] * 10))
-        self.assertEqual((ret, reply[6:8]), (242, b"\x00\x0a"))
-        self.assertEqual(self.run_c(query(*[("a", A)] * 11))[0], -1)  # 265 bytes > 256
+        # one question cannot fill 256 bytes, so the buffer is shrunk to reach the guard: 29 + 16 > 44
+        self.assertEqual(self.run_c(query(("example.com", A)), reply_max=44), (-1, b"", ["example.com"]))
 
     def test_reply_exactly_full(self):
-        # 96 bytes of questions (the AAAA one takes no answer) + 10 answers = 256 = REPLY_MAX
-        req = query(*[("a", A)] * 10, ("abcdefgh", AAAA))
-        self.assertEqual(self.run_c(req), (256, answered(req, 0x8100, 96, [12 + 7 * i for i in range(10)]), ["a"] * 10))
+        # 29 bytes of question + one 16-byte answer = 45 = reply_max
+        req = query(("example.com", A))
+        self.assertEqual(self.run_c(req, reply_max=45), (45, answered(req, 0x8100, 29, [12]), ["example.com"]))
 
     def test_header_only(self):
         req = header(0x0100, 0)  # 12 bytes, no question
