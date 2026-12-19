@@ -237,10 +237,11 @@ maximum layouts take the same number of bits; a static assertion in
   flash-write glitch, but encoding waits for the previous transfer, and it
   costs 97 KiB of internal heap. About 23 fps at 1000 LEDs (measured) instead
   of 32.
-- **Output disabled (SET_OUTPUT off).** The render task encodes with scale 0
-  (all black, out to the longest frame the strips may still show), waits
-  until every queued transfer has finished, then releases OE (GPIO 13
-  high). OE is enabled again before the next frame with output on.
+- **Output disabled (SET_OUTPUT off).** The render task sends a frame
+  encoded with scale 0 (all black, out to the longest frame the strips may
+  still show), waits until every queued transfer has finished, then releases
+  OE (GPIO 13 high). Later frames are black too, at their own length. OE is
+  enabled again before the next frame with output on.
 - **Transfer errors.** If a transfer cannot be queued, the buffer is given
   back and `refresh_errors` in `/api/status` goes up. So does a transfer that
   completes sooner than its time on the wire allows: the GDMA's PSRAM reads

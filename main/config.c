@@ -304,6 +304,17 @@ esp_err_t config_set_password(const char *password)
     return err;
 }
 
+esp_err_t config_clear_password(void)
+{
+    nvs_handle_t h;
+    ESP_RETURN_ON_ERROR(nvs_open(NS_FW, NVS_READWRITE, &h), TAG, "nvs open");
+    esp_err_t err = nvs_erase_key(h, "pwhash");
+    if (err == ESP_ERR_NVS_NOT_FOUND) err = ESP_OK;
+    if (err == ESP_OK) err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
+
 bool config_check_password(const char *password)
 {
     char hash[crypto_pwhash_STRBYTES];

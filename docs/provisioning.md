@@ -28,7 +28,9 @@ anything. Only `k_dev` and that `device_id` are kept (transport 3.2). The admin
 password is stored as an Argon2id hash. The board then restarts as a station.
 The admin password is saved last, and the board counts as set up only once it
 is: if saving fails, the page shows the error and the board stays in setup
-mode, so submit the form again.
+mode, so submit the form again. An admin password left from before (a
+factory reset whose erase did not finish) is erased before anything else is
+saved, so it cannot make a half-saved setup count as done.
 
 The same flow as an API call:
 
@@ -46,5 +48,7 @@ release it (factory reset), and set the board up again. If the board cannot
 start Wi-Fi at all, it stays up without a network and the status LED stays
 off (the serial log says why), so the button still works. If the HTTP API
 cannot start, the board still joins the network and a ShieldNet controller
-can still drive it, but the control page and the API do not answer; the
-serial log says why. Remove power and restore it to try again.
+can still drive it, but the control page and the API do not answer, or only
+some of their requests do (the server started but not every route could be
+registered); the serial log says why. Remove power and restore it to try
+again.

@@ -155,7 +155,11 @@ static esp_err_t h_provision(httpd_req_t *req)
         return http_send_error(req, 400, "psk rejected");
     }
 
-    esp_err_t err = config_set_kdev(k_dev, device_id);
+    /* First: a hash an unfinished factory reset left behind (partitions.md)
+     * would make the board provisioned, with that old password, as soon as
+     * Wi-Fi and k_dev are stored below. */
+    esp_err_t err = config_clear_password();
+    if (err == ESP_OK) err = config_set_kdev(k_dev, device_id);
     sodium_memzero(k_dev, sizeof(k_dev));
     if (err == ESP_OK) err = config_set_wifi(ssid, wpass);
     if (err == ESP_OK && label != NULL && label[0] != '\0') {

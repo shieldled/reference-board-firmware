@@ -64,6 +64,8 @@ esp_err_t config_set_kdev(const uint8_t k_dev[32], const uint8_t device_id[8]);
 /* Admin password (HTTP API). */
 bool config_has_password(void);
 esp_err_t config_set_password(const char *password);
+/* Erases the stored hash; none stored is ESP_OK. Setup calls it first. */
+esp_err_t config_clear_password(void);
 bool config_check_password(const char *password);
 
 /* Wi-Fi credentials, k_dev and an admin password are all present. */
