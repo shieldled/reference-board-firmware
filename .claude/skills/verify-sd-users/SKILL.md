@@ -60,7 +60,7 @@ Memory ordering below sequential consistency; the player and recorder tasks; a n
 
 ## Coverage
 
-Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_play.c`, `main/button.c`, `main/http_util.c`. Functions: `sd_card_acquire`, `sd_card_release`, `sd_card_unmount`, `sd_ready` and the four SD handler pairs, `slr_play_toggle_default`, `http_restart_now` (the only caller of `sd_card_unmount`, also for a factory reset), `reboot_task`. Sync commit `a4134995e2ee26c31984f373cff8a534532a424d`. `check.sh` also fails when the set of files that mention `s_users`, `sd_card_acquire`, `sd_card_release`, `SD_USERS_WAIT_MS`, `sd_card_unmount`, `http_restart_now` or `http_schedule_` (both schedule functions) changes (the verify-slr-rec skill mentions `s_users`, `sd_card_acquire` and `sd_card_release` at the sync commit).
+Covered files: `main/sd_card.c`, `main/sd_card.h`, `main/http_api.c`, `main/slr_play.c`, `main/button.c`, `main/http_util.c`. Functions: `sd_card_acquire`, `sd_card_release`, `sd_card_unmount`, `sd_ready` and the four SD handler pairs, `slr_play_toggle_default`, `http_restart_now` (the only caller of `sd_card_unmount`, also for a factory reset), `reboot_task`. Sync commit `e1f50479618dc1ff088f5c8ebeb4dd24aaa385b8`. `check.sh` also fails when the set of files that mention `s_users`, `sd_card_acquire`, `sd_card_release`, `SD_USERS_WAIT_MS`, `sd_card_unmount`, `http_restart_now` or `http_schedule_` (both schedule functions) changes (the verify-slr-rec skill mentions `s_users`, `sd_card_acquire` and `sd_card_release` at the sync commit).
 
 ## Changing the promise on purpose
 
