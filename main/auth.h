@@ -21,12 +21,12 @@ typedef enum {
 void auth_init(void);
 /* sockfd is the request's socket (httpd_req_to_sockfd): wrong passwords are
  * throttled per client address (auth_throttle.h). On AUTH_OK writes a
- * NUL-terminated token into token (AUTH_TOKEN_HEX_LEN + 1). */
-auth_result_t auth_login(int sockfd, const char *password, char *token, size_t cap);
+ * NUL-terminated token into token (AUTH_TOKEN_HEX_LEN + 1). On
+ * AUTH_THROTTLED, *retry_after_s is the seconds to wait (at least 1). Both
+ * refuse a client whose connection is already gone (AUTH_THROTTLED). */
+auth_result_t auth_login(int sockfd, const char *password, char *token, size_t cap, int *retry_after_s);
 /* The admin password check behind both, with the same throttle. */
 auth_result_t auth_verify(int sockfd, const char *password);
-/* Seconds until the client on sockfd may try again (0 = now). */
-int auth_retry_after(int sockfd);
 bool auth_check(const char *token);
 void auth_logout(const char *token);
 void auth_logout_all(void);

@@ -279,12 +279,14 @@ const char *http_json_str(const cJSON *obj, const char *key)
 bool http_bearer(httpd_req_t *req, char *token, size_t cap)
 {
     char hdr[16 + AUTH_TOKEN_HEX_LEN + 8];
-    if (httpd_req_get_hdr_value_str(req, "Authorization", hdr, sizeof(hdr)) != ESP_OK ||
-        strncmp(hdr, "Bearer ", 7) != 0) {
-        return false;
+    /* A truncated value is copied too: hdr is wiped on every way out. */
+    bool ok = httpd_req_get_hdr_value_str(req, "Authorization", hdr, sizeof(hdr)) == ESP_OK &&
+              strncmp(hdr, "Bearer ", 7) == 0;
+    if (ok) {
+        strlcpy(token, hdr + 7, cap);
     }
-    strlcpy(token, hdr + 7, cap);
-    return true;
+    sodium_memzero(hdr, sizeof(hdr));
+    return ok;
 }
 
 bool http_require_auth(httpd_req_t *req)
@@ -293,7 +295,9 @@ bool http_require_auth(httpd_req_t *req)
     if (http_reboot_pending(req)) {
         return false;
     }
-    if (http_bearer(req, token, sizeof(token)) && auth_check(token)) {
+    bool ok = http_bearer(req, token, sizeof(token)) && auth_check(token);
+    sodium_memzero(token, sizeof(token));
+    if (ok) {
         return true;
     }
     httpd_resp_set_hdr(req, "WWW-Authenticate", "Bearer");

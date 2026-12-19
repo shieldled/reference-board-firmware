@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the Restart model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=6674609877713cc30b9f3fbd9f81a244c6fb65f7
+SYNC=a4134995e2ee26c31984f373cff8a534532a424d
 D=verification/restart
 fail=0
 
@@ -9,10 +9,10 @@ fail=0
 while read -r f h; do
   [ "$(git hash-object "$f")" = "$h" ] || { echo "$f: changed since $SYNC"; fail=1; }
 done <<LIST
-main/http_util.c ae45a324852728ae0bc108094f338a85419a6325
+main/http_util.c 22655763afc1b8b75b4f11e4e210209c7e681abf
 main/http_util.h 2d71019a94523026e75bc28d10639180f8096cdb
 main/button.c 8c8ccc622b64007d66a5f87e0a3d46a62aa95500
-main/http_api.c 7473ff45e0898cd0acbddd6df79a9af17e1f1417
+main/http_api.c 45757d1794e67edff453e901a7035667d1cea173
 LIST
 
 # 2. no other tracked file mentions the restart and erase calls
