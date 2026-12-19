@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SdUsers model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=6674609877713cc30b9f3fbd9f81a244c6fb65f7
+SYNC=a4134995e2ee26c31984f373cff8a534532a424d
 D=verification/sd-users
 fail=0
 
@@ -11,10 +11,10 @@ while read -r f h; do
 done <<LIST
 main/sd_card.c 3474fc924152b0c5ff36b1ebfb2313aa441e5538
 main/sd_card.h a5af614bb528eaf5620165395adb6ce883308723
-main/http_api.c 7473ff45e0898cd0acbddd6df79a9af17e1f1417
+main/http_api.c 45757d1794e67edff453e901a7035667d1cea173
 main/slr_play.c fc3e0d0e6acbf3134a09a6098929966d1f6fd8ef
 main/button.c 8c8ccc622b64007d66a5f87e0a3d46a62aa95500
-main/http_util.c ae45a324852728ae0bc108094f338a85419a6325
+main/http_util.c 22655763afc1b8b75b4f11e4e210209c7e681abf
 LIST
 
 # 2. no other tracked file mentions the guarded state
