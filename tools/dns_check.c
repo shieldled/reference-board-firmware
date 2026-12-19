@@ -1,9 +1,11 @@
 /* Copyright (c) 2025-2026 BlackShield LDA
  * SPDX-License-Identifier: Apache-2.0 */
 /* Host harness for main/dns_reply.c, driven by tools/test_dns.py.
- *   dns_check <query as hex>
+ *   dns_check <query as hex> [reply_max]
  * Prints "lookup [<name>]" per lookup call, then "ret <n>", then "reply <hex>"
  * when n > 0. Every name is answered with 192.168.4.1 except "none.test".
+ * The reply buffer is reply_max bytes (default REPLY_MAX), so ASan reports
+ * any write past it.
  * The query sits in a buffer of exactly its length, so ASan reports any read
  * past the received bytes. */
 #include <stdint.h>
@@ -30,13 +32,14 @@ static uint32_t lookup(const char *name, void *ctx)
 
 int main(int argc, char **argv)
 {
-    if (argc != 2 || strlen(argv[1]) % 2 != 0) {
-        fprintf(stderr, "usage: dns_check <hex>\n");
+    if (argc < 2 || argc > 3 || strlen(argv[1]) % 2 != 0) {
+        fprintf(stderr, "usage: dns_check <hex> [reply_max]\n");
         return 2;
     }
+    size_t reply_max = argc == 3 ? strtoul(argv[2], NULL, 10) : REPLY_MAX;
     size_t n = strlen(argv[1]) / 2;
     char *req = malloc(n > 0 ? n : 1);
-    char *reply = malloc(REPLY_MAX);
+    char *reply = malloc(reply_max);
     if (req == NULL || reply == NULL) {
         return 2;
     }
@@ -47,7 +50,7 @@ int main(int argc, char **argv)
         }
         req[i] = (char)v;
     }
-    int r = dns_reply_build(req, n, reply, REPLY_MAX, lookup, NULL);
+    int r = dns_reply_build(req, n, reply, reply_max, lookup, NULL);
     printf("ret %d\n", r);
     if (r > 0) {
         printf("reply ");

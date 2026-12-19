@@ -13,6 +13,7 @@
 #define DNS_OPCODE_MASK 0x7800
 #define DNS_FLAG_RD 0x0100
 #define DNS_FLAG_CD 0x0010
+#define DNS_RCODE_FORMERR 0x0001
 #define QD_TYPE_A 0x0001
 #define QD_CLASS_IN 0x0001
 #define QD_CLASS_ANY 0x00FF
@@ -75,6 +76,14 @@ int dns_reply_build(const char *req, size_t req_len, char *reply, size_t reply_m
         return 0; /* a response, or not a standard query */
     }
     uint16_t qd_count = get16(in + 4);
+    if (qd_count > 1) {
+        /* RFC 9619: a query with more than one question is a format error. The
+         * reply is the header alone: a reply may not hold two questions either. */
+        memcpy(out, in, 2); /* the ID */
+        put16(out + 2, DNS_FLAG_QR | (flags & (DNS_FLAG_RD | DNS_FLAG_CD)) | DNS_RCODE_FORMERR);
+        memset(out + 4, 0, DNS_HEADER_LEN - 4);
+        return DNS_HEADER_LEN;
+    }
 
     /* Every question must be complete; q ends at the end of the question section. */
     const unsigned char *q = in + DNS_HEADER_LEN;
