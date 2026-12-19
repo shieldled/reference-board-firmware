@@ -36,7 +36,13 @@ minutes, and other addresses are not slowed. All addresses together get 24
 wrong passwords, then one more every 5 minutes; while that budget is spent,
 only addresses that logged in since the last restart may try. A throttled
 attempt is refused before the password is checked, even the right one. The
-same throttle applies to the current-password check in `PUT /api/password`.
+same throttle applies to the admin password that `PUT /api/password`,
+`PUT /api/wifi`, `PUT /api/psk` and `POST /api/factory-reset` take again as
+`current`, so a token alone (on plain HTTP, anyone on the path can read one)
+cannot change the password, move the board to another network, re-key it or
+wipe it. A wrong or missing `current` gets `403` `current password is wrong`
+and counts as a wrong password; a throttled one gets `429`
+`too many attempts, try later` (without `Retry-After`).
 
 | Method and path | Auth | Body → response |
 |---|---|---|
@@ -50,11 +56,11 @@ same throttle applies to the current-password check in `PUT /api/password`.
 | `PUT /api/config` | ✓ | Any subset of `label`, `led_type` (`"rgb"` or `"rgbw"`), `leds`, `brightness`, `port` → the new config and `restart_required`: true while the saved `port` differs from the port ShieldNet was started with (a new port takes effect after a restart). The output brightness changes only when `brightness` is sent. A new `led_type` without `leds` clamps the count to that type's maximum |
 | `GET /api/demo` | ✓ | `{"on","effect","name","speed"}` |
 | `PUT /api/demo` | ✓ | Any subset of `{"on","effect","speed"}`; `on: true` stops playback |
-| `PUT /api/wifi` | ✓ | `{"ssid","password"}` (`password` omitted: open network), then restart. The network is not tested: the board keeps trying it until it gets an address, so a network that is not in range yet can be stored in advance. With a wrong SSID or password the board cannot be reached until a factory reset (hold the button 5 s or more, then release). Errors: 400 (`ssid: 1-32 characters, password: empty, 8-63 characters or 64 hex digits`, also when `ssid` or `password` is not a string), 500 (`saving failed`) |
-| `PUT /api/psk` | ✓ | `{"psk":"<64 hex>"}`: new `k_dev`, then restart. The control page's ShieldNet key card uses it. `CONFIG_FW_API_ALLOW_PSK_CHANGE` turns it off (`GET /api/config` reports `psk_change`) |
+| `PUT /api/wifi` | ✓ | `{"ssid","password","current"}` (`password` omitted: open network; `current`: the admin password), then restart. The network is not tested: the board keeps trying it until it gets an address, so a network that is not in range yet can be stored in advance. With a wrong SSID or password the board cannot be reached until a factory reset (hold the button 5 s or more, then release). Errors: 400 (`ssid: 1-32 characters, password: empty, 8-63 characters or 64 hex digits`, also when `ssid` or `password` is not a string), 403 (`current password is wrong`), 429 (`too many attempts, try later`), 500 (`saving failed`) |
+| `PUT /api/psk` | ✓ | `{"psk":"<64 hex>","current"}` (`current`: the admin password): new `k_dev`, then restart. The control page's ShieldNet key card uses it. `CONFIG_FW_API_ALLOW_PSK_CHANGE` turns it off (`GET /api/config` reports `psk_change`). Errors: 400 (`psk: 64 hexadecimal digits`), 403 (`current password is wrong`), 429 (`too many attempts, try later`), 500 (`saving failed`) |
 | `PUT /api/password` | ✓ | `{"current","new"}`, then every session is logged out |
 | `POST /api/reboot` | ✓ | Restart |
-| `POST /api/factory-reset` | ✓ | Answers, then unmounts the SD card, erases NVS and restarts in setup mode. The answer goes out before the erase, so a failed erase cannot be reported here: the board logs `factory reset: erasing NVS failed: <error>` on the serial console and restarts with its old settings, or part of them (see [partitions.md](partitions.md#factory-reset)) |
+| `POST /api/factory-reset` | ✓ | `{"current"}` (the admin password; 403 `current password is wrong`, 429 `too many attempts, try later`; without a JSON body, 415 or 400; 503 `restarting` while a restart is already pending). Answers, then unmounts the SD card, erases NVS and restarts in setup mode. The answer goes out before the erase, so a failed erase cannot be reported here: the board logs `factory reset: erasing NVS failed: <error>` on the serial console and restarts with its old settings, or part of them (see [partitions.md](partitions.md#factory-reset)) |
 | `GET /api/record` | ✓ | `{"on","file","frames","dropped","discarded","offered","free_slots","max_write_ms","bytes","reason"}`: the state of the `.slr` recording (see [slr-format.md](slr-format.md)); `frames` and `bytes` count what was appended, which runs ahead of the file until the next sync; once the recording has ended they are what the file got unless `reason` is `write error`; then `bytes` counts what `write()` took, the file can hold less (its last sync or close failed, as when the card is pulled), and `frames` can be fewer than the whole frames in the file |
 | `PUT /api/record` | ✓ | `{"on": true, "name": "<name>.slr"?}` starts recording the controller's pixel frames to the SD card (no name: the lowest unused `rec0001.slr` .. `rec9999.slr`); `{"on": false}` stops it. Answers the state as `GET` does. Errors: 400 (`on: boolean, name: <name>.slr`, or `bad file name`), 409 (`demo mode is on`, `file exists or in use`, `busy: recording or playback in progress`), 500 (`cannot create the file`, `recording did not stop in time`, `interrupted upload not recovered`: see the `~upload.jnl` paragraph below), 503 (`no SD card`, `recording unavailable`, `not enough memory to record`) |
 | `GET /api/playback` | ✓ | `{"on","file","loop","frames","loops","reason","autoplay"}`: the state of the playback of a `.slr` file; `reason` says why it ended or why the last start failed |
