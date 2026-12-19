@@ -17,6 +17,7 @@
 #include "board.h"
 #include "bootloader_random.h"
 #include "effects.h"
+#include "wifi_pass.h"
 
 static const char *TAG = "config";
 
@@ -216,14 +217,8 @@ esp_err_t config_set_wifi(const char *ssid, const char *pass)
 {
     ESP_RETURN_ON_FALSE(ssid != NULL && ssid[0] != '\0' && strlen(ssid) <= CFG_SSID_MAX,
                         ESP_ERR_INVALID_ARG, TAG, "bad SSID");
-    ESP_RETURN_ON_FALSE(pass != NULL && strlen(pass) <= CFG_WIFI_PASS_MAX &&
-                        (pass[0] == '\0' || strlen(pass) >= 8),
-                        ESP_ERR_INVALID_ARG, TAG, "bad Wi-Fi password");
-    /* 64 characters are a WPA key, not a passphrase: the driver may refuse
-     * anything but hex at boot. */
-    ESP_RETURN_ON_FALSE(strlen(pass) < CFG_WIFI_PASS_MAX ||
-                        strspn(pass, "0123456789abcdefABCDEF") == CFG_WIFI_PASS_MAX,
-                        ESP_ERR_INVALID_ARG, TAG, "Wi-Fi password: 64 characters must be hex");
+    ESP_RETURN_ON_FALSE(wifi_pass_ok(pass), ESP_ERR_INVALID_ARG, TAG,
+                        "bad Wi-Fi password: empty, 8-63 characters or 64 hex digits");
     nvs_handle_t h;
     ESP_RETURN_ON_ERROR(nvs_open(NS_FW, NVS_READWRITE, &h), TAG, "nvs open");
     esp_err_t err = nvs_set_str(h, "ssid", ssid);

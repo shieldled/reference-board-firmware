@@ -45,7 +45,7 @@ Diff the covered files against the sync commit, update each affected action from
 
 | Action | Code | Atomic unit | Guarded state |
 |---|---|---|---|
-| HBegDemo, BBegToggle, U1-U4, U4f | `h_demo_put`, `toggle_demo` via `config_update_apply` (main/config.c:162) | config lock take; store (NVS); apply (`leds_set_demo`, main/leds.c:432, under `s_fb_lock`); release + decision to stop | config lock, saved demo, `s_demo`, `s_playback` |
+| HBegDemo, BBegToggle, U1-U4, U4f | `h_demo_put`, `toggle_demo` via `config_update_apply` (main/config.c:163) | config lock take; store (NVS); apply (`leds_set_demo`, main/leds.c:432, under `s_fb_lock`); release + decision to stop | config lock, saved demo, `s_demo`, `s_playback` |
 | HBegStart, BBegStart, HBegStop, BBegStop, TBeg, Take, Send, SendTO, RecvOk, RecvSkip, RecvTO, Ret | `slr_play_start/stop_reason` callers, `call` main/slr_play.c:556, `sd_card_unmount` main/sd_card.c:112 | API mutex, one queue send, one queue receive | `s_api`, `s_cmd`, `s_reply`, `s_seq` |
 | PRecv, PHandle, PReply | `player_task`, `handle_cmd` main/slr_play.c:379 | one queue receive; one test of fd and `leds_get_demo()`; `xQueueOverwrite` | `s_cmd`, `s_reply`, `s_fd` |
 | E1-E4 | `end_show` main/slr_play.c:181 | close; one locked region (PLAY busy); `leds_set_playback(false)` | `s_fd`, PLAY busy slot, `s_playback` |
@@ -65,7 +65,7 @@ Boot autoplay as a separate caller (it is one more `slr_play_start` caller; its 
 
 ## Coverage
 
-`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `6c82410a8d09116746544c9f6c6348f41ace8fb6`.
+`main/slr_play.c`, `main/slr_play.h`, `main/leds.c`, `main/leds.h`, `main/config.c`, `main/config.h`, `main/sd_card.c`, `main/slr_rec.c`, `main/slr_files.c`, `main/slr_files.h`, `main/http_api.c`, `main/button.c`, `main/sd_replace.c`. Sync commit `f90075f59c836140716225ba9ff1957ad4ff2bbf`.
 
 ## Changing the promise on purpose
 

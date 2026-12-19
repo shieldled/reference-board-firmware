@@ -19,6 +19,7 @@
 #include "dns_server.h"
 #include "http_util.h"
 #include "net.h"
+#include "wifi_pass.h"
 
 static const char *TAG = "portal";
 
@@ -125,9 +126,7 @@ static esp_err_t h_provision(httpd_req_t *req)
     const char *problem = NULL;
     if (ssid == NULL || ssid[0] == '\0' || strlen(ssid) > CFG_SSID_MAX) {
         problem = "ssid: 1-32 characters";
-    } else if (!wpass_typed || strlen(wpass) > CFG_WIFI_PASS_MAX || (wpass[0] != '\0' && strlen(wpass) < 8) ||
-               (strlen(wpass) == CFG_WIFI_PASS_MAX && !is_hex64(wpass))) {
-        /* The Wi-Fi driver may refuse 64 characters that are not hex at boot. */
+    } else if (!wpass_typed || !wifi_pass_ok(wpass)) {
         problem = "wifi_password: empty (open network), 8-63 characters or 64 hex digits";
     } else if (!is_hex64(psk_hex)) {
         problem = "psk: 64 hexadecimal digits";
