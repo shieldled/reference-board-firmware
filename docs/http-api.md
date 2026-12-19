@@ -14,6 +14,12 @@ reaching the board through a visitor's browser. In setup mode the only host is
 `192.168.4.1`, and a request for any other host is redirected (`302`) to
 `http://192.168.4.1/`.
 
+If another device on the network also answers to `shieldled-<mac>.local`,
+mDNS can rename the board, normally to `shieldled-<mac>-2.local`, and that
+name gets `403` `host not allowed`. Use the IP address instead (the OLED
+shows it before the ShieldNet port, and the serial console logs it), or
+restart the board once the other device has gone.
+
 Request bodies are limited by `Content-Length`, checked before any of the body
 is read:
 
