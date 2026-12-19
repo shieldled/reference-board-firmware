@@ -8,6 +8,14 @@
   uses it. Set a key only on a network you trust, or build with
   `CONFIG_FW_API_ALLOW_PSK_CHANGE` off and re-key through a factory reset and
   the provisioning AP.
+- A login token is all most of the API asks for, and on plain HTTP anyone on
+  the path can read it, as can anyone at a browser where a session is still
+  open. Changing the admin password, the Wi-Fi network or the ShieldNet key,
+  and a factory reset, also need the admin password in the request
+  (`current`, throttled like a login), so a token alone cannot take the board
+  away from its owner. The password crosses the LAN with each of these and
+  with every login: only HTTPS (see the checklist) protects it. The button's
+  factory reset needs no password.
 - The firmware wipes the PSK, passwords and its working copies of login
   tokens from its own buffers. The token table keeps each token in RAM
   until its slot is reused, a logout or password change clears it, or the

@@ -461,7 +461,24 @@ static esp_err_t h_demo_put(httpd_req_t *req)
     return http_send_json(req, 200, demo_json());
 }
 
-/* PUT /api/wifi {"ssid","password"}: stored, then restart. */
+/* PUT /api/wifi, PUT /api/psk and POST /api/factory-reset need the admin
+ * password again ("current"), checked and throttled as in PUT /api/password:
+ * a token seen on the wire (plain HTTP) cannot move, re-key or wipe the
+ * board. Wipes "current". On false the error has been sent: the caller wipes
+ * its own secrets, deletes body and returns http_rejected(req). */
+static bool password_confirmed(httpd_req_t *req, cJSON *body)
+{
+    auth_result_t ar = auth_verify(httpd_req_to_sockfd(req), http_json_str(body, "current"));
+    http_json_wipe(body, "current");
+    if (ar == AUTH_THROTTLED) {
+        http_send_error(req, 429, "too many attempts, try later");
+    } else if (ar != AUTH_OK) {
+        http_send_error(req, 403, "current password is wrong");
+    }
+    return ar == AUTH_OK;
+}
+
+/* PUT /api/wifi {"ssid","password","current"}: stored, then restart. */
 static esp_err_t h_wifi(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
@@ -469,6 +486,11 @@ static esp_err_t h_wifi(httpd_req_t *req)
     }
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
+        return http_rejected(req);
+    }
+    if (!password_confirmed(req, body)) {
+        http_json_wipe(body, "password");
+        cJSON_Delete(body);
         return http_rejected(req);
     }
     const char *ssid = http_json_str(body, "ssid");
@@ -488,7 +510,7 @@ static esp_err_t h_wifi(httpd_req_t *req)
     return http_send_ok(req);
 }
 
-/* PUT /api/psk {"psk":"<64 hex>"}: a new k_dev, then restart. */
+/* PUT /api/psk {"psk":"<64 hex>","current"}: a new k_dev, then restart. */
 static esp_err_t h_psk(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
@@ -499,6 +521,11 @@ static esp_err_t h_psk(httpd_req_t *req)
 #else
     cJSON *body = http_read_json(req, 512);
     if (body == NULL) {
+        return http_rejected(req);
+    }
+    if (!password_confirmed(req, body)) {
+        http_json_wipe(body, "psk");
+        cJSON_Delete(body);
         return http_rejected(req);
     }
     const char *hex = http_json_str(body, "psk");
@@ -570,11 +597,21 @@ static esp_err_t h_reboot(httpd_req_t *req)
     return http_send_ok(req);
 }
 
+/* POST /api/factory-reset {"current"}: erase NVS, restart in setup mode. */
 static esp_err_t h_factory_reset(httpd_req_t *req)
 {
     if (!http_require_auth(req)) {
         return http_rejected(req);
     }
+    cJSON *body = http_read_json(req, 512);
+    if (body == NULL) {
+        return http_rejected(req);
+    }
+    if (!password_confirmed(req, body)) {
+        cJSON_Delete(body);
+        return http_rejected(req);
+    }
+    cJSON_Delete(body);
     http_schedule_factory_reset(1000);
     return http_send_ok(req);
 }
@@ -1006,7 +1043,7 @@ static const http_route_t s_routes[] = {
     { "/api/psk", HTTP_PUT, h_psk, HTTP_JSON_MAX },
     { "/api/password", HTTP_PUT, h_password, HTTP_JSON_MAX },
     { "/api/reboot", HTTP_POST, h_reboot, 0 },
-    { "/api/factory-reset", HTTP_POST, h_factory_reset, 0 },
+    { "/api/factory-reset", HTTP_POST, h_factory_reset, HTTP_JSON_MAX },
     { "/api/record", HTTP_GET, h_record_get, 0 },
     { "/api/record", HTTP_PUT, h_record_put, HTTP_JSON_MAX },
     { "/api/playback", HTTP_GET, h_playback_get, 0 },

@@ -7,6 +7,8 @@ the shared budget. AuthWiringTest reads the source of main/auth.c,
 main/http_api.c and main/http_util.c (they cannot be built on the host): a
 client whose address is unknown is refused unchecked, Retry-After is the wait
 that refused the login, and every stack copy of a bearer token is wiped.
+ReauthWiringTest and ReauthPageTest: PUT /api/wifi, PUT /api/psk and POST
+/api/factory-reset need the admin password again, and the control page sends it.
 
 tools/auth_throttle_check.c is built under ASan/UBSan. usage: make host-test
 """
@@ -164,6 +166,93 @@ class AuthWiringTest(unittest.TestCase):
     def test_find_wipes_token(self):
         self.assert_wiped(self.fn(self.auth, "staticintfind(constchar*token){"),
                           "bin", "sodium_hex2bin(bin,")
+
+
+class ReauthWiringTest(unittest.TestCase):
+    """PUT /api/wifi, PUT /api/psk and POST /api/factory-reset take the admin
+    password again, checked like PUT /api/password's "current"."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.api = flat("main/http_api.c")
+
+    def fn(self, head):
+        b = body(self.api, head)
+        self.assertTrue(b, "no definition starting " + head)
+        return b
+
+    def test_helper_checks_and_wipes(self):
+        self.assertEqual(self.fn("staticboolpassword_confirmed(httpd_req_t*req,cJSON*body){"),
+                         "staticboolpassword_confirmed(httpd_req_t*req,cJSON*body){"
+                         'auth_result_tar=auth_verify(httpd_req_to_sockfd(req),http_json_str(body,"current"));'
+                         'http_json_wipe(body,"current");'
+                         'if(ar==AUTH_THROTTLED){http_send_error(req,429,"toomanyattempts,trylater");}'
+                         'elseif(ar!=AUTH_OK){http_send_error(req,403,"currentpasswordiswrong");}'
+                         "returnar==AUTH_OK;}")
+        pw = self.fn("staticesp_err_th_password(httpd_req_t*req){")
+        for same in ('auth_verify(httpd_req_to_sockfd(req),cur);', 'status=429;msg="toomanyattempts,trylater";',
+                     'status=403;msg="currentpasswordiswrong";'):
+            self.assertIn(same, pw, "PUT /api/password and the helper must answer alike")
+
+    def gated(self, head, wipe, act):
+        f = self.fn(head)
+        gate = "if(!password_confirmed(req,body)){" + wipe + "cJSON_Delete(body);returnhttp_rejected(req);}"
+        self.assertEqual(f.count("password_confirmed("), 1, head)
+        g = f.find(gate)
+        self.assertGreaterEqual(g, 0, "%s: the refusal must wipe %r and free the body" % (head, wipe))
+        read = f.find("cJSON*body=http_read_json(req,512);if(body==NULL){returnhttp_rejected(req);}")
+        self.assertGreaterEqual(read, 0, head + ": reads a JSON body")
+        self.assertLess(read, g)
+        a = f.find(act)
+        self.assertGreater(a, g, "%s: the password is checked before %s" % (head, act))
+        self.assertNotIn('"current"', f, head + ": only the helper touches current")
+        return f
+
+    def test_wifi_gated(self):
+        self.gated("staticesp_err_th_wifi(httpd_req_t*req){", 'http_json_wipe(body,"password");', "config_set_wifi(")
+
+    def test_psk_gated(self):
+        self.gated("staticesp_err_th_psk(httpd_req_t*req){", 'http_json_wipe(body,"psk");', "sodium_hex2bin(")
+
+    def test_factory_reset_gated(self):
+        f = self.gated("staticesp_err_th_factory_reset(httpd_req_t*req){", "", "http_sch")
+        self.assertIn("returnhttp_rejected(req);}cJSON_Delete(body);http_sch", f)
+
+    def test_factory_reset_route_takes_body(self):
+        self.assertEqual(self.api.count('{"/api/factory-reset",HTTP_POST,h_factory_reset,HTTP_JSON_MAX},'), 1,
+                         "POST /api/factory-reset must accept a JSON body")
+
+
+class ReauthPageTest(unittest.TestCase):
+    """The control page sends the admin password with those three requests."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.page = re.sub(r"\s+", "", (ROOT / "main/www/index.html").read_text(encoding="utf-8"))
+
+    def sends(self, button, method, path, keys, field):
+        self.assertEqual(self.page.count("$('%s').onclick=" % button), 1, button)
+        h = body(self.page, "$('%s').onclick=async()=>{" % button)
+        self.assertTrue(h, button + ": no handler")
+        self.assertEqual(h.count("api("), 1, button + ": one request")
+        m = re.search(r"api\('%s','%s',\{" % (method, re.escape(path)), h)
+        self.assertIsNotNone(m, "%s: %s %s with an object literal" % (button, method, path))
+        obj = body(h[m.end() - 1:], "{")
+        self.assertEqual(re.findall(r"[{,](\w+):", obj), keys)
+        self.assertIn("current:$('%s').value" % field, obj)
+        self.assertEqual(self.page.count('<inputtype="password"id="%s"autocomplete="current-password">' % field), 1,
+                         field + ": a password field on the page")
+        self.assertTrue(h.endswith("catch(e){msg(e.message);}finally{$('%s').value='';}}" % field),
+                        field + ": cleared after every attempt, refused or not")
+
+    def test_psk_sends_current(self):
+        self.sends("pskset", "PUT", "/api/psk", ["psk", "current"], "pskcur")
+
+    def test_wifi_sends_current(self):
+        self.sends("wifi", "PUT", "/api/wifi", ["ssid", "password", "current"], "wcur")
+
+    def test_reset_sends_current(self):
+        self.sends("reset", "POST", "/api/factory-reset", ["current"], "resetcur")
 
 
 if __name__ == "__main__":
