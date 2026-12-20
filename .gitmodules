@@ -1,3 +1,7 @@
 [submodule "components/shieldnet/libshieldnet"]
 	path = components/shieldnet/libshieldnet
 	url = https://github.com/shieldled/libshieldnet.git
+	sbom-description = ShieldNet protocol library
+	sbom-license = Apache-2.0
+	sbom-supplier = Organization: BlackShield LDA
+	sbom-url = https://github.com/shieldled/libshieldnet

@@ -1,0 +1,8 @@
+# Copyright (c) 2025-2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
+# SBOM data for esp-idf-sbom (docs/release.md); the version comes from CMakeLists.txt.
+description: ShieldLED S3 reference board firmware
+url: https://github.com/shieldled/reference-board-firmware
+license: Apache-2.0
+copyright: Copyright (c) 2025-2026 BlackShield LDA
+supplier: 'Organization: BlackShield LDA'

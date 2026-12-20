@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
 # Checks the SdUsers model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 SYNC=3c5e52c873d69a4fc815b2f7b2d536066d070eed

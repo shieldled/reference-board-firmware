@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
 # Checks the SlrRec model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 SYNC=1d13af6520d053276d1699ddd2d8300a58f5ab61

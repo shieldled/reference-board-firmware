@@ -79,10 +79,39 @@ setup page (`firmware`, from `esp_app_get_description()->version`).
    Do not move or delete a tag that has been pushed: if the release is wrong,
    fix it on `master` and release the next `Z`.
 
-8. The firmware image to hand out is `build/shieldled_s3.bin` from the build in
-   step 5 (with `build/bootloader/bootloader.bin` and
-   `build/partition_table/partition-table.bin` for a first flash; see
-   [Build and flash](build.md#flash)).
+8. Make the SBOM (SPDX 2.2 JSON) of that build:
+
+   ```sh
+   make docker-sbom          # writes build/shieldled_s3.spdx.json
+   ```
+
+   It lists every package in the image with its version, licence and supplier.
+   Licences come from the `sbom.yml` files (repository root, `main/`,
+   `components/shieldnet/`, `components/slr/`) and the `sbom-*` keys in
+   `.gitmodules`; update them when a component or its licence changes.
+
+9. Hand out, together:
+
+   - `build/shieldled_s3.bin` from step 5 (with
+     `build/bootloader/bootloader.bin` and
+     `build/partition_table/partition-table.bin` for a first flash; see
+     [Build and flash](build.md#flash));
+   - `build/shieldled_s3.spdx.json` from step 8;
+   - `LICENSE` and `NOTICE` (the BSD-2-Clause font licence asks for its
+     notice to go with the binary).
+
+## Licence headers
+
+Every source file starts with an SPDX header, in the style of the file
+around it:
+
+```c
+/* Copyright (c) 2025-2026 BlackShield LDA
+ * SPDX-License-Identifier: Apache-2.0 */
+```
+
+A file taken from elsewhere keeps its own copyright and licence (for example
+`main/font5x7.h`, BSD-2-Clause) and is listed in `NOTICE`.
 
 ## Between releases
 

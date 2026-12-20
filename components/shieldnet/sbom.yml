@@ -1,0 +1,7 @@
+# Copyright (c) 2025-2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
+description: ShieldNet ESP-IDF component (wraps the libshieldnet submodule)
+url: https://github.com/shieldled/reference-board-firmware
+license: Apache-2.0
+copyright: Copyright (c) 2025-2026 BlackShield LDA
+supplier: 'Organization: BlackShield LDA'

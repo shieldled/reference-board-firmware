@@ -1,4 +1,6 @@
 ---- MODULE SlrPlay ----
+\* Copyright (c) 2026 BlackShield LDA
+\* SPDX-License-Identifier: Apache-2.0
 \* Model of LED source arbitration, the player command handshake and the SD file guard
 \* (main/leds.c, main/slr_play.c, main/config.c, main/sd_card.c, main/http_api.c, main/slr_rec.c).
 \* Every action is one atomic step in the code (one critical section, one queue operation, one

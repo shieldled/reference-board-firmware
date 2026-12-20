@@ -1,0 +1,15 @@
+ShieldLED S3 reference board firmware
+Copyright (c) 2025-2026 BlackShield LDA
+Licensed under the Apache License, Version 2.0 (LICENSE).
+
+This firmware includes third-party software:
+
+- 5x7 bitmap font (main/font5x7.h), from the Adafruit GFX Library.
+  Copyright (c) 2012 Adafruit Industries. All rights reserved.
+  BSD-2-Clause; the full licence text is in main/font5x7.h.
+
+- Components fetched at build time (dependencies.lock): espressif/cjson
+  (cJSON, MIT), espressif/mdns (Apache-2.0), espressif/libsodium (libsodium,
+  ISC), and ESP-IDF (Apache-2.0, with components under their own licences).
+  The SBOM made at each release (docs/release.md) lists every package and
+  version in the image.

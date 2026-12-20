@@ -1,4 +1,6 @@
 ---- MODULE Restart ----
+\* Copyright (c) 2026 BlackShield LDA
+\* SPDX-License-Identifier: Apache-2.0
 \* Model of the restart owner http_restart_now (main/http_util.c) against the factory-reset
 \* erase (config_factory_reset, main/config.c). Tasks: R, R2 (reboot tasks), B (button task,
 \* http_restart_now(true)), F (the HTTP factory reset: stores s_erase, then a reboot task runs).

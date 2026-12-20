@@ -1,4 +1,6 @@
 ---- MODULE SlrRec ----
+\* Copyright (c) 2026 BlackShield LDA
+\* SPDX-License-Identifier: Apache-2.0
 \* Model of the recorder ring in main/slr_rec.c and the unmount hand-over in main/sd_card.c.
 \* The player (main/slr_play.c) is abstracted to its busy slot (pbusy) and its stop in sd_card_unmount.
 \* Every action is one atomic step in the code; the comment names the code it mirrors.

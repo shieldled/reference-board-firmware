@@ -1,5 +1,6 @@
 #!/bin/sh
-# SPDX-License-Identifier: MIT. Copyright (c) 2026 Blackshield; adapted from cursor/plugins pstack (MIT).
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Blackshield; adapted from cursor/plugins pstack (MIT).
 # Run TLC on one spec with a pinned, checksum-verified tla2tools.jar.
 # Usage: run-tlc.sh <Spec.tla> [<Spec.cfg>]   (cfg defaults to the spec's name with .cfg)
 # Exit: 0 no error found; 12 TLC safety violation; 64 usage; 65 jar checksum mismatch;

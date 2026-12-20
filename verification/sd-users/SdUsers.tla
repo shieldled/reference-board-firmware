@@ -1,4 +1,6 @@
 ---- MODULE SdUsers ----
+\* Copyright (c) 2026 BlackShield LDA
+\* SPDX-License-Identifier: Apache-2.0
 \* The SD unmount hand-over against FatFs users (main/sd_card.c, main/http_api.c, main/slr_play.c).
 \* Promise: the VFS is never freed while an sd_card_acquire() that returned true is unreleased.
 EXTENDS Naturals, FiniteSets
