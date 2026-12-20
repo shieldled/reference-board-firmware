@@ -3,6 +3,7 @@
 | Page | Contents |
 |---|---|
 | [Build and flash](build.md) | Requirements, compiling with Docker or a local ESP-IDF, configuration, flashing |
+| [Making a release](release.md) | Version number, changelog, tag |
 | [Hardware](hardware.md) | Pins, LED outputs, user button, status LED, OLED, SD card |
 | [Other boards](other-boards.md) | Which ESP32-S3 boards run the firmware, building and wiring for them |
 | [Provisioning](provisioning.md) | The setup network and portal, what is stored |
