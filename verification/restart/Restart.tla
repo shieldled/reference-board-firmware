@@ -42,7 +42,7 @@ Live == ~restarted
 ReqB(t) == /\ needErase' = IF t = "B" THEN (needErase \/ ~unmountDone) ELSE needErase
            /\ anyReq' = IF t = "B" THEN TRUE ELSE anyReq
 
-\* main/button.c:81: http_restart_now(true); first line of http_restart_now (http_util.c)
+\* main/button.c:76: http_restart_now(true); first line of http_restart_now (http_util.c)
 StartB == /\ Live /\ pc["B"] = "start"
           /\ IF Mode = "orig" THEN ReqB("B") /\ UNCHANGED erase
              ELSE (IF EraseStore = "before" THEN erase' = TRUE ELSE UNCHANGED erase)
