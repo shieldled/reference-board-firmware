@@ -40,7 +40,11 @@ out. Wrong passwords are throttled per client address: after 3 from one
 address, the wait before each further attempt from it doubles, up to 5
 minutes, and other addresses are not slowed. All addresses together get 24
 wrong passwords, then one more every 5 minutes; while that budget is spent,
-only addresses that logged in since the last restart may try. A throttled
+only addresses that logged in since the last restart may try, and those the
+login window lets in: two short presses of the board button open it for 2
+minutes, for up to 3 wrong passwords, first come, first served, except from
+addresses whose last checked password came before the presses; the first
+right password from an address that had not logged in closes it. A throttled
 attempt is refused before the password is checked, even the right one. The
 same throttle applies to the admin password that `PUT /api/password`,
 `PUT /api/wifi`, `PUT /api/psk` and `POST /api/factory-reset` take again as

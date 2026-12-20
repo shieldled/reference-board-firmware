@@ -7,6 +7,7 @@
 #include "driver/gpio.h"
 #include "esp_check.h"
 
+#include "auth.h"
 #include "board.h"
 #include "net.h"
 #include "sn_server.h"
@@ -25,6 +26,10 @@ static bool level_at(uint32_t t_ms)
 {
     if (s_reset_pending) {
         return (t_ms / 50) % 2;
+    }
+    if (auth_login_window_open()) {
+        uint32_t phase = t_ms % 1000;
+        return phase < 100 || (phase >= 200 && phase < 300);
     }
     switch (net_get_state()) {
     case NET_STATE_PROVISIONING:

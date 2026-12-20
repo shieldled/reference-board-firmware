@@ -13,6 +13,7 @@
 #include "esp_log.h"
 #include "sdkconfig.h"
 
+#include "auth.h"
 #include "button.h"
 #include "config.h"
 #include "http_api.h"
@@ -74,6 +75,7 @@ void app_main(void)
 
     ESP_ERROR_CHECK(leds_start(s.leds, s.rgbw, s.brightness, s.demo, (effect_t)s.effect, s.speed));
     ESP_ERROR_CHECK(status_led_start());
+    auth_init();
     ESP_ERROR_CHECK(button_start());
 
     slr_files_init();
