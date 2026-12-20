@@ -70,6 +70,22 @@ class AuthThrottleTest(unittest.TestCase):
     def test_stale_logged_in(self):
         self.assertIn("stale logged in: 596 wrong in a day\n", self.run_case("stale_logged_in"))
 
+    def test_window_admin(self):
+        self.run_case("window_admin")
+
+    def test_window_attackers(self):
+        self.run_case("window_attackers")
+
+    def test_window_tries(self):
+        self.assertIn("window tries: 3 wrong past the budget\n", self.run_case("window_tries"))
+
+    def test_window_ladder(self):
+        self.run_case("window_ladder")
+
+    def test_window_expires(self):
+        self.run_case("window_expires")
+
+
 
 def flat(path):
     text = (ROOT / path).read_text(encoding="utf-8")
@@ -253,6 +269,37 @@ class ReauthPageTest(unittest.TestCase):
 
     def test_reset_sends_current(self):
         self.sends("reset", "POST", "/api/factory-reset", ["current"], "resetcur")
+
+
+class LoginWindowWiringTest(unittest.TestCase):
+    """Source checks (these files cannot be built on the host): the button's
+    double press opens the login window under the auth lock, which exists
+    before the button runs, and every password check updates what the status
+    LED shows."""
+
+    def test_lock_before_button(self):
+        app = body(flat("main/app_main.c"), "voidapp_main(void){")
+        init = app.find("auth_init();")
+        self.assertGreaterEqual(init, 0, "app_main must create the auth lock")
+        self.assertLess(init, app.find("ESP_ERROR_CHECK(button_start());"),
+                        "the lock must exist before the button can open the login window")
+        self.assertEqual(body(flat("main/auth.c"), "voidauth_init(void){"),
+                         "voidauth_init(void){if(s_lock==NULL){s_lock=xSemaphoreCreateMutexStatic(&s_lock_buf);}}",
+                         "http_api_start calls auth_init again: it must not create a second lock")
+
+    def test_window_wiring(self):
+        btn = flat("main/button.c")
+        for call in ("act(btn_down(&g,ms));", "act(btn_up(&g,", "act(btn_idle(&g,ms));",
+                     "caseBTN_LOGIN:auth_open_login_window();"):
+            with self.subTest(call=call):
+                self.assertEqual(btn.count(call), 1)
+        auth = flat("main/auth.c")
+        self.assertIn("xSemaphoreTake(s_lock,portMAX_DELAY);auth_thr_open_window(&s_thr,now_s());show_window();",
+                      body(auth, "voidauth_open_login_window(void){"))
+        for check in ("auth_thr_failed(&s_thr,addr,now_s());show_window();",
+                      "auth_thr_ok(&s_thr,addr,now_s());show_window();"):
+            with self.subTest(check=check):
+                self.assertEqual(auth.count(check), 1)
 
 
 if __name__ == "__main__":

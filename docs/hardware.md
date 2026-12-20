@@ -78,12 +78,16 @@ nothing new to show, they go out a second apart.
 
 | Press | Action |
 |---|---|
-| Short press (under 1 s) | Toggle demo mode. The setting is saved, so it survives a restart |
+| Short press (under 1 s) | Toggle demo mode, 0.4 s after the release (the board waits that long for a second press). The setting is saved, so it survives a restart |
+| Two short presses, the second within 0.4 s of the first one's release | Open the login window for 2 minutes: a device that the login budget keeps out (wrong passwords from other addresses have spent it) can log in. It closes at the first right password from such a device, or after 3 wrong ones from such devices, whoever sends them first. The status LED gives two short flashes every second while it is open. Demo mode does not change. See [Security](security.md) |
 | Hold 1–5 s, then release | Start or stop playback of the start-up recording, or else the last `.slr` file by name (needs a card) |
 | Hold 5 s or more, then release | Factory reset: erases all settings (Wi-Fi, ShieldNet key, admin password, LED settings) and restarts in setup mode |
 
 - After 5 s the status LED flickers fast: release the button to reset, or keep
   holding and nothing changes until you let go.
+- A short press just before a hold does nothing: only the hold counts.
+- Where there is no login (setup mode, or Wi-Fi or the HTTP API did not
+  start), the login window changes only the status LED.
 - A button held while the board boots is ignored until it is released, so a
   stuck button cannot reset the board.
 - The button works in setup mode and in normal operation.
@@ -96,6 +100,7 @@ nothing new to show, they go out a second apart.
 | Slow blink (1 Hz) | Connecting to Wi-Fi (retries every 1–30 s if the network is unavailable) |
 | Short flash every 2 s | Online, no ShieldNet controller connected |
 | On, with a short blink off every 2 s | A controller is connected |
+| Two short flashes every second | Login window open (two short presses of the button): for 2 minutes, or until the first right password from a device that had not logged in, or 3 wrong passwords |
 | Fast flicker | Button held for 5 s: release to factory reset |
 | Off | Wi-Fi did not start: the board runs without a network and the serial log says why; the button still works. Also off for a moment at power-on |
 

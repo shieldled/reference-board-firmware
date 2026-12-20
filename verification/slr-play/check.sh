@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks the SlrPlay model against the code it describes. Exit 0 ok, 1 mismatch, 69 a check did not run.
 cd "$(git rev-parse --show-toplevel)" || exit 1
-SYNC=56d77b0c3e507f27eba898e6a3eb5b44f6d5bdfb
+SYNC=3c5e52c873d69a4fc815b2f7b2d536066d070eed
 D=verification/slr-play
 fail=0
 
@@ -20,7 +20,7 @@ main/slr_rec.c 84eb9ec84a9756cf1acd8c42f038ecdee19200aa
 main/slr_files.c 0cc269de477a8bacccfe823c5535cb347e67395e
 main/slr_files.h 65cd89f3d59f24e39b3ea277a8185fa82356451d
 main/http_api.c 2725f9c314206f37f2de10a6a4ce26d1e73ca6d5
-main/button.c 8c8ccc622b64007d66a5f87e0a3d46a62aa95500
+main/button.c 30a03b8773f6c4c3ab88ba7a63156b6ae4bbe5eb
 main/sd_replace.c 5cf49dd6bef8446d69338a0803f42661411b51f0
 LIST
 

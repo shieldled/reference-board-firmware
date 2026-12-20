@@ -30,3 +30,8 @@ auth_result_t auth_verify(int sockfd, const char *password);
 bool auth_check(const char *token);
 void auth_logout(const char *token);
 void auth_logout_all(void);
+/* Opens the login window (auth_throttle.h): the board button's two short
+ * presses. Needs auth_init. */
+void auth_open_login_window(void);
+/* The login window is open (for the status LED; takes no lock). */
+bool auth_login_window_open(void);

@@ -8,7 +8,9 @@
 #include "esp_check.h"
 #include "esp_log.h"
 
+#include "auth.h"
 #include "board.h"
+#include "button_gesture.h"
 #include "config.h"
 #include "http_util.h"
 #include "leds.h"
@@ -19,8 +21,6 @@ static const char *TAG = "button";
 
 #define POLL_MS       10
 #define DEBOUNCE_MS   30
-#define SHORT_MAX_MS  1000
-#define RESET_HOLD_MS 5000
 
 static bool pressed(void)
 {
@@ -55,6 +55,31 @@ static void toggle_demo(void)
     ESP_LOGI(TAG, "demo mode %s", s.demo ? "on" : "off");
 }
 
+/* The gestures are in button_gesture.h. */
+static void act(btn_action_t a)
+{
+    switch (a) {
+    case BTN_DEMO:
+        toggle_demo();
+        break;
+    case BTN_LOGIN:
+        auth_open_login_window();
+        ESP_LOGI(TAG, "login window open");
+        break;
+    case BTN_PLAY:
+        slr_play_toggle_default();
+        ESP_LOGI(TAG, "stack high-water mark %u bytes",
+                 (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        break;
+    case BTN_RESET:
+        ESP_LOGW(TAG, "factory reset");
+        http_restart_now(true);
+        break;
+    case BTN_NONE:
+        break;
+    }
+}
+
 static void button_task(void *arg)
 {
     (void)arg;
@@ -62,11 +87,13 @@ static void button_task(void *arg)
     TickType_t candidate_since = xTaskGetTickCount(), pressed_since = 0;
     /* A button held through boot does nothing until it is released. */
     bool armed = !stable;
+    btn_gesture_t g = { 0 };
 
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         bool now = pressed();
         TickType_t tick = xTaskGetTickCount();
+        uint32_t ms = tick * portTICK_PERIOD_MS;
         if (now != candidate) {
             candidate = now;
             candidate_since = tick;
@@ -74,24 +101,18 @@ static void button_task(void *arg)
             stable = candidate;
             if (stable) {
                 pressed_since = tick;
+                act(btn_down(&g, ms));
             } else if (armed) {
-                uint32_t held = (tick - pressed_since) * portTICK_PERIOD_MS;
-                if (held >= RESET_HOLD_MS) {
-                    ESP_LOGW(TAG, "factory reset");
-                    http_restart_now(true);
-                } else if (held < SHORT_MAX_MS) {
-                    toggle_demo();
-                } else if (held < RESET_HOLD_MS) {
-                    slr_play_toggle_default();
-                    ESP_LOGI(TAG, "stack high-water mark %u bytes",
-                             (unsigned)uxTaskGetStackHighWaterMark(NULL));
-                }
+                act(btn_up(&g, (tick - pressed_since) * portTICK_PERIOD_MS, ms));
             } else {
                 armed = true;
             }
         }
+        if (!stable) {
+            act(btn_idle(&g, ms));
+        }
         status_led_set_reset_pending(armed && stable &&
-                                     (tick - pressed_since) * portTICK_PERIOD_MS >= RESET_HOLD_MS);
+                                     (tick - pressed_since) * portTICK_PERIOD_MS >= BTN_RESET_HOLD_MS);
     }
 }
 

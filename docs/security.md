@@ -35,8 +35,15 @@
   a day. Two or more addresses guessing together (one LAN host can use
   several) can keep the budget spent: an address that has not logged in
   since the last restart (every address, right after a restart) is then
-  refused until they stop. An attempt whose connection was reset or
-  aborted before its password check is refused unchecked and not counted.
+  refused until they stop, or until someone at the board opens the login
+  window (two short presses of the button). For 2 minutes it lets up to 3
+  wrong passwords past the spent budget, first come, first served, except
+  from addresses whose last checked password came before the presses, and
+  the first right password from an address that had not logged in closes
+  it. Each press gives guessers at most 3 more, but one that keeps trying
+  from addresses it has not used before can spend them before the admin
+  does. An attempt whose connection was reset or aborted before its
+  password check is refused unchecked and not counted.
   Clients behind one NAT or proxy address share a throttle, and so does a
   host that takes over the admin's IP address.
 - NVS is not encrypted by default, so anyone who can read the flash can read
@@ -125,7 +132,9 @@ the others are configuration, tooling or testing.
 - [ ] **Login lockout by several addresses.** The throttle is per client
   address, but two or more addresses guessing together (one LAN host can
   use several) can keep out every address that has not logged in since the
-  last restart. Keep the API network to hosts you trust, or accept the risk.
+  last restart. Two short presses of the board button open the login
+  window, which lets the admin in unless the guessers spend its 3 tries
+  first. Keep the API network to hosts you trust, or accept the risk.
 - [ ] **Unauthenticated endpoints.** `/api/info` and `/api/status` show the
   SSID, IP, device ID and counters to anyone on the LAN. Put them behind login
   if that matters for your installations.
@@ -135,7 +144,9 @@ the others are configuration, tooling or testing.
   (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`).
 - [ ] **Physical factory reset.** Anyone who can hold the button for 5 s can
   wipe a unit and take it over through the setup network. Mount the board so
-  the button is not reachable, if that matters.
+  the button is not reachable, if that matters. Two short presses open the
+  login window, which gives guessers on the network up to 3 more wrong
+  passwords per press.
 - [ ] **Key management.** Generate each installation's PSK on a trusted
   machine and keep it in a password manager or vault. Re-key the installation
   if a unit is lost without flash encryption.

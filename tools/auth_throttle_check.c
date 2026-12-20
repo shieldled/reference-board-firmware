@@ -240,12 +240,125 @@ static void c_random(void)
     CHECK(ok > 100, "only %ld logins", ok);
 }
 
+/* Addresses 1 and 2 guess as fast as allowed, each second from from to
+ * end - 1, before anyone else: they keep the budget spent. */
+static void two_attackers(auth_thr_t *t, int64_t from, int64_t end)
+{
+    for (int64_t now = from; now < end; now++) {
+        try_pw(t, 1, false, now);
+        try_pw(t, 2, false, now);
+    }
+}
+
+/* Two addresses keep the budget spent: a new address is refused, its right
+ * password too. The button opens the window: the new address logs in. An
+ * address that logged in before keeps logging in without closing it; the
+ * first login from an address that had not closes it. */
+static void c_window_admin(void)
+{
+    auth_thr_t t = { 0 };
+    const int64_t T = 3600;
+    CHECK(try_pw(&t, 50, true, 0) == OK, "earlier login");
+    two_attackers(&t, 0, T + 1);
+    CHECK(try_pw(&t, 9, true, T) == THROTTLED, "new address not refused while the budget is spent");
+    auth_thr_open_window(&t, T);
+    CHECK(wait_of(&t, 9, T) == 0, "window open: new address waits %lld", (long long)wait_of(&t, 9, T));
+    CHECK(try_pw(&t, 50, true, T + 1) == OK, "earlier login refused");
+    CHECK(wait_of(&t, 9, T + 1) == 0, "a login from an address that had logged in closed the window");
+    CHECK(try_pw(&t, 9, true, T + 2) == OK, "admin refused in the window");
+    CHECK(try_pw(&t, 10, true, T + 3) == THROTTLED, "window still open after the admin logged in");
+}
+
+/* Addresses whose passwords were checked before the press stay out: their
+ * results in the window are those without it, and it keeps all its tries. */
+static void c_window_attackers(void)
+{
+    auth_thr_t t = { 0 };
+    const int64_t T = 3600;
+    two_attackers(&t, 0, T + 1);
+    auth_thr_t u = t;
+    auth_thr_open_window(&t, T);
+    for (int64_t now = T + 1; now < T + AUTH_THR_WINDOW_S; now++) {
+        for (uint32_t who = 1; who <= 2; who++) {
+            res_t a = try_pw(&t, who, false, now), b = try_pw(&u, who, false, now);
+            CHECK(a == b, "address %u at %lld s: %d with the window, %d without", who, (long long)(now - T), a, b);
+        }
+    }
+    CHECK(t.win_left == AUTH_THR_WINDOW_TRIES, "attackers spent %d window tries", AUTH_THR_WINDOW_TRIES - t.win_left);
+}
+
+/* New addresses guessing as fast as they can in the window get exactly
+ * AUTH_THR_WINDOW_TRIES wrong passwords past the spent budget; then even the
+ * right password from a new address is refused. */
+static void c_window_tries(void)
+{
+    auth_thr_t t = { 0 };
+    const int64_t T = 3600;
+    two_attackers(&t, 0, T + 1);
+    auth_thr_t u = t;
+    auth_thr_open_window(&t, T);
+    long extra = 0;
+    uint32_t next = 1000;
+    for (int64_t now = T + 1; now < T + AUTH_THR_WINDOW_S; now++) {
+        for (int k = 0; k < 50; k++, next++) {
+            extra += (try_pw(&t, next, false, now) == BAD) - (try_pw(&u, next, false, now) == BAD);
+        }
+    }
+    printf("window tries: %ld wrong past the budget\n", extra);
+    CHECK(extra == AUTH_THR_WINDOW_TRIES, "%ld wrong past the budget", extra);
+    CHECK(try_pw(&t, 9, true, T + AUTH_THR_WINDOW_S - 1) == THROTTLED, "new address not refused after the window's tries");
+}
+
+/* In the window an address still waits its own ladder: 3 wrong passwords
+ * spend the last of the budget, then it waits 1 s, not 0 and not the budget. */
+static void c_window_ladder(void)
+{
+    auth_thr_t t = { 0 };
+    for (uint32_t n = 1; n <= AUTH_THR_BURST - 3; n++) {
+        CHECK(try_pw(&t, 100 + n, false, 0) == BAD, "address %u", 100 + n);
+    }
+    auth_thr_open_window(&t, 0);
+    for (int i = 0; i < 3; i++) {
+        CHECK(try_pw(&t, 9, false, 0) == BAD, "wrong %d", i + 1);
+    }
+    CHECK(auth_thr_budget_wait(&t, 0) > 0, "budget not spent");
+    CHECK(wait_of(&t, 10, 0) == 0, "window closed: new address waits %lld", (long long)wait_of(&t, 10, 0));
+    CHECK(wait_of(&t, 9, 0) == 1, "address in the window waits %lld, want 1", (long long)wait_of(&t, 9, 0));
+}
+
+/* The window lasts AUTH_THR_WINDOW_S from the press. */
+static void c_window_expires(void)
+{
+    auth_thr_t t = { 0 };
+    const int64_t T = 3600;
+    two_attackers(&t, 0, T + 1);
+    auth_thr_open_window(&t, T);
+    two_attackers(&t, T + 1, T + AUTH_THR_WINDOW_S + 1);
+    CHECK(wait_of(&t, 9, T + AUTH_THR_WINDOW_S - 1) == 0, "window closed early");
+    CHECK(wait_of(&t, 9, T + AUTH_THR_WINDOW_S) > 0, "window still open after %d s", AUTH_THR_WINDOW_S);
+    /* main/auth.c reads the clock again after the password check, which takes
+     * a moment: an attempt let in during the window's last second and checked
+     * in the next one still uses a try. */
+    auth_thr_t u = { 0 };
+    uint8_t a[16];
+    addr_of(9, a);
+    two_attackers(&u, 0, T + 1);
+    auth_thr_open_window(&u, T);
+    CHECK(auth_thr_wait(&u, a, T + AUTH_THR_WINDOW_S - 1) == 0, "window closed early");
+    auth_thr_failed(&u, a, T + AUTH_THR_WINDOW_S);
+    CHECK(u.win_left == AUTH_THR_WINDOW_TRIES - 1, "an attempt checked after the window's end used %d tries",
+          AUTH_THR_WINDOW_TRIES - u.win_left);
+}
+
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*fn)(void); } cases[] = {
         { "ladder", c_ladder }, { "other_address", c_other_address }, { "reset", c_reset },
         { "rotate", c_rotate }, { "one_attacker", c_one_attacker }, { "evict", c_evict },
         { "random", c_random }, { "stale_logged_in", c_stale_logged_in },
+        { "window_admin", c_window_admin }, { "window_attackers", c_window_attackers },
+        { "window_tries", c_window_tries }, { "window_ladder", c_window_ladder },
+        { "window_expires", c_window_expires },
     };
     if (argc != 2) {
         fprintf(stderr, "usage: auth_throttle_check <case>\n");

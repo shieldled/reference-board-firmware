@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #include "auth.h"
 
+#include <stdatomic.h>
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
@@ -25,12 +26,24 @@ static StaticSemaphore_t s_lock_buf; /* static: creating the mutex cannot fail *
 static SemaphoreHandle_t s_lock;
 static slot_t s_slots[SLOTS];
 static auth_thr_t s_thr;
+static atomic_uint s_win_until_s; /* for the status LED: the login window ends then; 0 = closed */
 
 static int64_t now_s(void) { return esp_timer_get_time() / 1000000; }
 
+/* app_main calls it before button_start (the button opens the login window),
+ * and http_api_start again: only the first call creates the lock. */
 void auth_init(void)
 {
-    s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
+    if (s_lock == NULL) {
+        s_lock = xSemaphoreCreateMutexStatic(&s_lock_buf);
+    }
+}
+
+/* Called with s_lock held, after the window may have opened or closed. */
+static void show_window(void)
+{
+    bool is_open = auth_thr_window_open(&s_thr, now_s());
+    atomic_store(&s_win_until_s, is_open ? (unsigned)(s_thr.win_from_s + AUTH_THR_WINDOW_S) : 0u);
 }
 
 /* The client's address, IPv4 mapped into IPv6. False when lwIP no longer
@@ -72,9 +85,11 @@ static auth_result_t verify_locked(const uint8_t addr[16], const char *password,
     }
     if (!config_check_password(password)) {
         auth_thr_failed(&s_thr, addr, now_s());
+        show_window();
         return AUTH_BAD_PASSWORD;
     }
     auth_thr_ok(&s_thr, addr, now_s());
+    show_window();
     return AUTH_OK;
 }
 
@@ -168,4 +183,17 @@ void auth_logout_all(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     sodium_memzero(s_slots, sizeof(s_slots));
     xSemaphoreGive(s_lock);
+}
+
+void auth_open_login_window(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    auth_thr_open_window(&s_thr, now_s());
+    show_window();
+    xSemaphoreGive(s_lock);
+}
+
+bool auth_login_window_open(void)
+{
+    return now_s() < (int64_t)atomic_load(&s_win_until_s);
 }
