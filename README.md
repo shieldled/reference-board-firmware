@@ -11,6 +11,15 @@ Firmware for the **ESP32-S3-WROOM-1 reference board**: a
 [ShieldNet](docs/shieldnet.md) LED device with four outputs, set up from a
 phone and controlled from a browser.
 
+Part of [ShieldLED](https://shieldled.com), made by
+[BlackShield LDA](https://blackshield.pt).
+
+| | |
+|---|---|
+| **Documentation** | [oss.shieldled.com](https://oss.shieldled.com): guides, the ShieldNet protocol and the open source libraries |
+| **Reference hardware** | [shieldled/reference-board](https://github.com/shieldled/reference-board): the KiCad design this firmware runs on |
+| **ShieldNet library** | [shieldled/libshieldnet](https://github.com/shieldled/libshieldnet): the C implementation used here |
+
 ---
 
 ## Features
@@ -162,11 +171,14 @@ sh verification/restart/check.sh             # each TLA+ model; Java 11+
 | **Internals** | [LED output engine](docs/led-engine.md) · [Frame memory layout](docs/frame-layout.md) · [RAM layout](docs/memory.md) · [Flash layout and partitions](docs/partitions.md) |
 | **Building and shipping** | [Build and flash](docs/build.md) · [Making a release](docs/release.md) · [Changelog](CHANGELOG.md) · [Security and production](docs/security.md) |
 
-The source layout is in [docs/README.md](docs/README.md). Report
+More guides and the other ShieldLED projects are at
+[oss.shieldled.com](https://oss.shieldled.com). The source layout is in
+[docs/README.md](docs/README.md). Report
 vulnerabilities as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
+Copyright (c) 2025-2026 [BlackShield LDA](https://blackshield.pt).
 [Apache License 2.0](LICENSE). Third-party code and its licences are listed in
 [NOTICE](NOTICE); libshieldnet and the managed components carry their own
 licences.
