@@ -1,0 +1,78 @@
+# Copyright (c) 2026 BlackShield LDA
+# SPDX-License-Identifier: Apache-2.0
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host-test:
+    runs-on: ubuntu-24.04
+    env:
+      # Ubuntu 24.04 ships libsodium 1.0.18; the ShieldNet tests need >= 1.0.19.
+      SODIUM_VER: 1.0.20
+      SODIUM_SHA256: ebb65ef6ca439333c2bb41a0c1990587288da07f6c7fd07cb3a18cc18d30ce19
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: libsodium ${{ env.SODIUM_VER }}
+        run: |
+          curl -fsSL -o /tmp/sodium.tgz "https://github.com/jedisct1/libsodium/releases/download/${SODIUM_VER}-RELEASE/libsodium-${SODIUM_VER}.tar.gz"
+          echo "${SODIUM_SHA256}  /tmp/sodium.tgz" | sha256sum -c -
+          tar xzf /tmp/sodium.tgz -C /tmp
+          cd "/tmp/libsodium-${SODIUM_VER}"
+          ./configure --prefix="$HOME/.local" --disable-dependency-tracking >/dev/null
+          make -j"$(nproc)" >/dev/null
+          make install >/dev/null
+      - name: make host-test
+        run: |
+          make host-test 2>&1 | tee host-test.log
+          ! grep -qE "skipped=[0-9]" host-test.log || { echo "tests were skipped"; exit 1; }
+
+  verification:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # check.sh compares the code with the commit each model is pinned to
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: TLA+ models
+        run: |
+          rc=0
+          for m in restart slr-rec slr-play sd-users; do
+            echo "::group::$m"
+            sh "verification/$m/check.sh" || { echo "$m failed"; rc=1; }
+            echo "::endgroup::"
+          done
+          exit $rc
+
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: make docker-build
+        run: |
+          make docker-build 2>&1 | tee build.log
+          ! grep -q "warning:" build.log || { echo "build warnings"; exit 1; }
+      - name: make docker-sbom
+        run: make docker-sbom
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            build/shieldled_s3.bin
+            build/bootloader/bootloader.bin
+            build/partition_table/partition-table.bin
+            build/flash_args
+            build/shieldled_s3.spdx.json
