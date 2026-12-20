@@ -240,7 +240,9 @@ class ReauthWiringTest(unittest.TestCase):
 
 
 class ReauthPageTest(unittest.TestCase):
-    """The control page sends the admin password with those three requests."""
+    """The control page sends the admin password with those three requests. Every
+    admin password field of the control and setup pages is cleared after each
+    request that sent it, refused or not."""
 
     @classmethod
     def setUpClass(cls):
@@ -269,6 +271,33 @@ class ReauthPageTest(unittest.TestCase):
 
     def test_reset_sends_current(self):
         self.sends("reset", "POST", "/api/factory-reset", ["current"], "resetcur")
+
+    def clears(self, page, head, request, end, also=()):
+        self.assertEqual(page.count(head), 1, head)
+        h = body(page, head)
+        self.assertTrue(h, head + ": no handler")
+        self.assertEqual(h.count("try{"), 1, head + ": one try, so its finally follows the request")
+        for s in (request,) + also:
+            self.assertEqual(h.count(s), 1, "%s: sends %s" % (head, s))
+        self.assertLess(h.index("try{"), h.index(request), head + ": the request is inside the try")
+        self.assertLess(h.index(request), h.index("}catch(e){"), head + ": the request is inside the try")
+        self.assertTrue(h.endswith(end), head + ": its password fields cleared after every attempt, refused or not")
+
+    def test_password_change_clears_fields(self):
+        self.clears(self.page, "$('chpw').onclick=async()=>{",
+                    "api('PUT','/api/password',{current:$('curpw').value,new:$('newpw').value})",
+                    "catch(e){msg(e.message);}finally{$('curpw').value=$('newpw').value='';}}")
+
+    def test_login_clears_password(self):
+        self.clears(self.page, "$('loginf').onsubmit=asyncev=>{",
+                    "api('POST','/api/login',{password:$('pw').value})",
+                    "catch(e){msg(e.message);}finally{$('pw').value='';}}")
+
+    def test_setup_clears_admin_password(self):
+        setup = re.sub(r"\s+", "", (ROOT / "main/www/provision.html").read_text(encoding="utf-8"))
+        self.clears(setup, "$('f').onsubmit=asyncev=>{", "fetch('/api/provision',",
+                    "catch(e){msg('Requestfailed:'+e);}finally{['admin','admin2'].forEach(id=>$(id).value='');}}",
+                    ("admin_password:$('admin').value",))
 
 
 class LoginWindowWiringTest(unittest.TestCase):

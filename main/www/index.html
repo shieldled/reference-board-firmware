@@ -445,8 +445,9 @@ $('loginf').onsubmit = async ev => {
   ev.preventDefault();
   try {
     const r = await api('POST', '/api/login', { password: $('pw').value });
-    $('pw').value = ''; msg(''); setToken(r.token);
+    msg(''); setToken(r.token);
   } catch (e) { msg(e.message); }
+  finally { $('pw').value = ''; }
 };
 $('demo').onchange = () => setDemo({ on: $('demo').checked });
 $('speed').oninput = () => $('speedv').textContent = $('speed').value;
@@ -541,8 +542,9 @@ $('wifi').onclick = async () => {
 };
 $('chpw').onclick = async () => {
   try { await api('PUT', '/api/password', { current: $('curpw').value, new: $('newpw').value });
-        $('curpw').value = $('newpw').value = ''; setToken(null); msg('Password changed; log in again.', true); }
+        setToken(null); msg('Password changed; log in again.', true); }
   catch (e) { msg(e.message); }
+  finally { $('curpw').value = $('newpw').value = ''; }
 };
 $('reboot').onclick = async () => { try { await api('POST', '/api/reboot'); msg('Restarting…', true); } catch (e) { msg(e.message); } };
 $('logout').onclick = async () => { await api('POST', '/api/logout').catch(() => {}); setToken(null); };
