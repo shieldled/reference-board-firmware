@@ -191,10 +191,11 @@ $('f').onsubmit = async ev => {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const j = await r.json();
     if (!r.ok) { msg(j.error || ('Error ' + r.status)); return; }
-    ['wpass', 'psk', 'admin', 'admin2'].forEach(id => $(id).value = '');
+    ['wpass', 'psk'].forEach(id => $(id).value = '');
     msg('Saved. The device restarts and joins "' + body.ssid + '".\n' +
         'Find it at http://' + j.hostname + '.local/ or by its address on your network.', true);
   } catch (e) { msg('Request failed: ' + e); }
+  finally { ['admin', 'admin2'].forEach(id => $(id).value = ''); }
 };
 </script>
 </body>
