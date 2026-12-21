@@ -4,6 +4,8 @@ How to make a release: [docs/release.md](docs/release.md).
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-21
+
 ### Changed
 
 - `PUT /api/wifi`, `PUT /api/psk` and `POST /api/factory-reset` need the
